@@ -37,6 +37,11 @@ _SUPPORTED_INPUT_FORMATS = ("savont", "emu")
 # Rows in the organism table when --top is not given.
 DEFAULT_TOP = 10
 
+# Report-level results. ``test_failed`` is never auto-derived: a calling
+# pipeline sets it (--conclusion) for a sample that did not complete analysis,
+# so an empty input is not reported as a clean negative.
+_CONCLUSIONS = ("pathogen_detected", "organism_detected", "not_detected", "test_failed")
+
 # Clinical fields sourced from the metadata JSON. Missing ones are passed to the
 # template as ``None``; the template owns all presentation defaults (``N/A`` for
 # identifying fields, a blank signature line for ``authorized_by``).
@@ -90,8 +95,11 @@ def generate_medical_report(data: dict, report_date: str | None = None) -> str:
         report_date = data.get("report_date") or datetime.now().strftime("%d %b %Y %H:%M")
 
     # Build QC items list; default to a pass/pass pair when none supplied.
+    conclusion = data.get("conclusion", "not_detected")
     qc_items = data.get("qc_items")
-    if qc_items is None:
+    if qc_items is None and conclusion == "test_failed":
+        qc_items = [{"name": "Sample analysis", "status": "fail"}]
+    elif qc_items is None:
         qc_items = [
             {"name": "Read quality", "status": "pass"},
             {"name": "Read support", "status": "pass"},
@@ -115,7 +123,7 @@ def generate_medical_report(data: dict, report_date: str | None = None) -> str:
         healthcare_provider=data.get("healthcare_provider"),
         reason_for_testing=data.get("reason_for_testing"),
         test_performed=data.get("test_performed"),
-        conclusion=data.get("conclusion", "not_detected"),
+        conclusion=conclusion,
         organisms=data.get("organisms", []),
         qc_items=qc_items,
         classifier=data.get("classifier"),
@@ -235,12 +243,12 @@ def _build_clinical(meta: dict, args: argparse.Namespace) -> dict:
     renders ``"N/A"`` for absent identifying fields and a blank signature line
     (``____``) for an absent ``authorized_by``.
 
-    ``--classifier`` / ``--reference-db`` let a calling pipeline stamp the
-    classifier and database it actually ran; when given they take precedence
-    over the same fields in the metadata JSON.
+    ``--classifier`` / ``--reference-db`` / ``--conclusion`` let a calling
+    pipeline stamp what it actually ran and the sample's outcome; when given
+    they take precedence over the same fields in the metadata JSON.
     """
     clinical = {key: meta.get(key) for key in _CLINICAL_KEYS}
-    for key in ("classifier", "reference_db"):
+    for key in ("classifier", "reference_db", "conclusion"):
         value = getattr(args, key, None)
         if value:
             clinical[key] = value
@@ -331,9 +339,10 @@ def run(args: argparse.Namespace) -> int:
         qc_items=qc_items,
     )
 
-    # Conclusion comes from the metadata JSON; auto-derive only when absent.
+    # Conclusion comes from --conclusion or the metadata JSON; auto-derive only
+    # when neither sets it.
     data = report_to_medical_data(report, top=args.top)
-    if meta.get("conclusion") is None:
+    if clinical.get("conclusion") is None:
         report = report.with_metadata(conclusion=_determine_conclusion(data["organisms"]))
 
     try:
@@ -413,6 +422,15 @@ def build_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentPar
             "Name of the reference database used for classification (e.g. a "
             "database file or directory name). Overrides 'reference_db' in the "
             "metadata JSON."
+        ),
+    )
+    parser.add_argument(
+        "--conclusion",
+        choices=_CONCLUSIONS,
+        help=(
+            "Report-level result. Overrides 'conclusion' in the metadata JSON; "
+            "auto-derived from the organisms when neither is set. Use "
+            "'test_failed' for a sample that did not complete analysis."
         ),
     )
     parser.add_argument(

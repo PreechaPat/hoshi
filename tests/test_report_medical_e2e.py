@@ -347,3 +347,29 @@ def test_e2e_empty_input_renders_not_detected(tmp_path):
 
         assert exit_code == 0
         assert "NOT DETECTED" in out.read_text(encoding="utf-8")
+
+
+def test_e2e_conclusion_flag_marks_failed_sample(tmp_path):
+    out = tmp_path / "failed.html"
+    exit_code = report_medical.run(
+        _args(
+            "test_data/savont_output/test_ind/savont-out-negative01",
+            out,
+            input_format="savont",
+            conclusion="test_failed",
+        )
+    )
+
+    assert exit_code == 0
+    html = out.read_text(encoding="utf-8")
+    assert "TEST FAILED (NOT REPORTABLE)" in html
+    assert "NOT DETECTED" not in html
+    assert "FAIL" in html
+
+
+def test_e2e_conclusion_flag_overrides_auto_derived(tmp_path):
+    out = tmp_path / "report.html"
+    exit_code = report_medical.run(_args(_EMU_TSV, out, conclusion="not_detected"))
+
+    assert exit_code == 0
+    assert "NOT DETECTED" in out.read_text(encoding="utf-8")
