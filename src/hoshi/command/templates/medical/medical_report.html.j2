@@ -137,6 +137,9 @@
   .status-danger{color:#9b1c1c; font-weight:700}
   .status-ok{color:#137333; font-weight:700}
   .status-warn{color:#c05600; font-weight:700}
+  .subclass{display:block; font-size:11px; font-weight:400; color:#555}
+  .class-key{font-size:11px; color:#444; margin:6px 0 0}
+  .class-key ul{margin:2px 0 0; padding-left:18px}
 
   /* Keep tables (and their rows) from being split across page breaks. */
   table{break-inside:avoid; page-break-inside:avoid}
@@ -223,6 +226,8 @@
   <div class="section-title">Specimen Information</div>
   <p class="field"><span class="field-label">Specimen ID</span><span class="field-value">{{ specimen_id or "N/A" }}</span></p>
   <p class="field"><span class="field-label">Specimen type</span><span class="field-value">{{ specimen_type or "N/A" }}</span></p>
+  {# Site the pathogen classification used: --sample-type, else mapped from specimen_type #}
+  <p class="field"><span class="field-label">Classification site</span><span class="field-value">{{ sample_site or "Not specified" }}{% if sample_site_sterile %} (sterile){% endif %}</span></p>
   <p class="field"><span class="field-label">Collection date</span><span class="field-value">{{ collection_date or "N/A" }}</span></p>
   <p class="field"><span class="field-label">Received date</span><span class="field-value">{{ received_date or "N/A" }}</span></p>
 
@@ -256,30 +261,57 @@
   {% if conclusion == "test_failed" %}
   <p>The sample did not complete analysis, so no result can be reported. Re-test is recommended.</p>
   {% elif organisms %}
+  {% set classified = organisms | selectattr("pathogen") | list %}
   <table>
     <tr>
       <th>Species</th>
       <th>Abundance (%)</th>
       <th>Sequence identity (%)</th>
-      <th>Pathogenic</th>
+      <th>Classification</th>
     </tr>
     {% for org in organisms %}
     <tr>
       <td><em>{{ org.name }}</em></td>
       <td>{{ org.abundance }}</td>
       <td>{{ org.identity if org.identity is not none else "N/A" }}</td>
-      {% if org.pathogenic is none or org.pathogenic == "" %}
+      {# org.pathogen is a PathogenCall dict (hoshi.lib.pathogen); None when classification is disabled #}
+      {% set call = org.pathogen %}
+      {% if call is none %}
       <td>N/A</td>
-      {% elif org.pathogenic == "primary" %}
-      <td class="status-danger">{{ org.pathogenic | capitalize }}</td>
-      {% elif org.pathogenic == "opportunistic" %}
-      <td class="status-warn">{{ org.pathogenic | capitalize }}</td>
       {% else %}
-      <td>{{ org.pathogenic | capitalize }}</td>
+      {% if call.category == "not_listed" %}{% set label = "Not listed" %}
+      {% elif not call.category %}{% set label = "Unclassified" %}
+      {% else %}{% set label = call.category | capitalize %}{% endif %}
+      <td class="{{ ('status-danger' if call.category == 'primary' else 'status-warn') if call.counts_as_pathogen else '' }}">
+        {{ label }}{% if call.high_consequence %} &#9733;{% endif %}
+        {% if call.subclass %}<span class="subclass">{{ call.subclass }}</span>{% endif %}
+      </td>
       {% endif %}
     </tr>
     {% endfor %}
   </table>
+  {% if classified %}
+  {# Plain-language statement of the rules in hoshi.lib.pathogen; keep the two in sync #}
+  <div class="class-key">
+    Classification uses the pathogen sheet (NCBI tax_id) and the classification site
+    ({{ sample_site or "not specified" }}). Coloured entries count towards PATHOGEN DETECTED.
+    <ul>
+      {% if sample_site_sterile %}
+      <li>Sterile site: every organism listed in the sheet is reported as Primary.</li>
+      {% elif sample_site %}
+      <li>Pathogenic at site: the organism is known to cause disease at this site; counts as a pathogen.</li>
+      <li>Commensal at site: the organism is normal flora at this site; does not count.</li>
+      <li>Not listed for site: the general class applies; Primary, Opportunistic and Potential count.</li>
+      {% else %}
+      <li>No classification site: the general class applies; Primary, Opportunistic and Potential count.</li>
+      {% endif %}
+      <li>Not listed: the organism is not in the pathogen sheet; does not count.</li>
+      {% if classified | map(attribute="pathogen") | selectattr("high_consequence") | list %}
+      <li>&#9733; High-consequence pathogen.</li>
+      {% endif %}
+    </ul>
+  </div>
+  {% endif %}
   {% else %}
   <p>No bacterial taxon met the laboratory-established reporting criteria.</p>
   {% endif %}

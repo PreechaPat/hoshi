@@ -26,7 +26,15 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from hoshi.lib.experiment import SummarizedExperiment
 from hoshi.lib.medical import build_medical_report, report_to_medical_data
-from hoshi.lib.pathogen import DEFAULT_PATHOGEN_SHEET
+from hoshi.lib.pathogen import (
+    DEFAULT_PATHOGEN_SHEET,
+    SAMPLE_TYPES,
+    UNKNOWN_SAMPLE_TYPE,
+    PathogenDB,
+    SampleType,
+    determine_conclusion,
+    resolve_sample_type,
+)
 from hoshi.lib.report import Report
 
 _TEMPLATE_DIR = Path(__file__).parent / "templates"
@@ -130,6 +138,8 @@ def generate_medical_report(data: dict, report_date: str | None = None) -> str:
         reference_db=data.get("reference_db"),
         method=data.get("method"),
         authorized_by=data.get("authorized_by"),
+        sample_site=data.get("sample_site"),
+        sample_site_sterile=data.get("sample_site_sterile", False),
     )
 
 
@@ -222,17 +232,37 @@ def _flatten_metadata(raw: dict) -> dict:
     return flat
 
 
-def _load_pathogens(sheet_arg: str | None) -> dict[str, str] | None:
-    """Load per-tax_id pathogen classification from the sheet.
+def _load_pathogens(sheet_arg: str | None, sample_type: SampleType) -> dict[str, dict] | None:
+    """Classify every sheet organism for this sample site.
 
     Returns ``None`` when no sheet is configured (disables the column). A
     configured-but-missing file is an error.
     """
     if not sheet_arg:
         return None
-    from hoshi.lib.pathogen import PathogenDB  # noqa: PLC0415
+    return PathogenDB.from_csv(sheet_arg).classify_all(sample_type)
 
-    return PathogenDB.from_csv(sheet_arg).describe_lookup()
+
+def _resolve_sample_type(cli_value: str | None, specimen_type: object) -> SampleType:
+    """Pick the sample site used for classification.
+
+    ``--sample-type`` wins (already validated by argparse). Otherwise the
+    metadata ``specimen_type`` is mapped through the sample-type aliases; an
+    unrecognised value falls back to unknown with a warning, so free-text
+    specimen names never block a report.
+    """
+    if cli_value:
+        return SAMPLE_TYPES[cli_value]
+    resolved = resolve_sample_type(None if specimen_type is None else str(specimen_type))
+    if resolved is None:
+        print(
+            f"Warning: specimen_type '{specimen_type}' is not a known sample site; "
+            "classifying without a sample site. Pass --sample-type to set one "
+            f"({', '.join(SAMPLE_TYPES)}).",
+            file=sys.stderr,
+        )
+        return UNKNOWN_SAMPLE_TYPE
+    return resolved
 
 
 def _build_clinical(meta: dict, args: argparse.Namespace) -> dict:
@@ -253,31 +283,6 @@ def _build_clinical(meta: dict, args: argparse.Namespace) -> dict:
         if value:
             clinical[key] = value
     return clinical
-
-
-def _is_commensal(pathogenic: str | None) -> bool:
-    """True when an organism's pathogen classification is commensal.
-
-    The ``pathogenic`` value is the describe() string from the pathogen sheet
-    (e.g. ``"primary"``, ``"opportunistic"``, ``"commensal (gut, stool)"``).
-    Only strings beginning with ``"commensal"`` count as commensal; unknown
-    (``None``/empty) classifications are treated as non-commensal.
-    """
-    return bool(pathogenic) and str(pathogenic).strip().lower().startswith("commensal")
-
-
-def _determine_conclusion(organisms: list[dict]) -> str:
-    """Default conclusion when the metadata JSON does not specify one.
-
-    - No organisms detected            -> ``"not_detected"``
-    - Any non-commensal organism found -> ``"pathogen_detected"``
-    - All detected organisms commensal -> ``"organism_detected"``
-    """
-    if not organisms:
-        return "not_detected"
-    if any(not _is_commensal(org.get("pathogenic")) for org in organisms):
-        return "pathogen_detected"
-    return "organism_detected"
 
 
 def _generate_pdf(html_content: str, output_path: Path) -> None:
@@ -321,11 +326,14 @@ def run(args: argparse.Namespace) -> int:
     clinical = _build_clinical(meta, args)
     qc_items = meta.get("qc_items")
 
-    # Per-tax_id pathogen classification from the sheet (commensal / potential /
-    # opportunistic / primary; commensal carries its body sites). Absent tax_ids
-    # render as N/A. A missing sheet path simply disables the column.
+    sample_type = _resolve_sample_type(getattr(args, "sample_type", None), clinical.get("specimen_type"))
+    clinical["sample_site"] = None if sample_type is UNKNOWN_SAMPLE_TYPE else sample_type.label
+    clinical["sample_site_sterile"] = sample_type.sterile
+
+    # Site-aware pathogen call per tax_id (see hoshi.lib.pathogen). Tax_ids not
+    # in the sheet render as "Not listed". A missing sheet path disables the column.
     try:
-        pathogens = _load_pathogens(getattr(args, "pathogen_sheet", None))
+        pathogens = _load_pathogens(getattr(args, "pathogen_sheet", None), sample_type)
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -343,7 +351,9 @@ def run(args: argparse.Namespace) -> int:
     # when neither sets it.
     data = report_to_medical_data(report, top=args.top)
     if clinical.get("conclusion") is None:
-        report = report.with_metadata(conclusion=_determine_conclusion(data["organisms"]))
+        report = report.with_metadata(
+            conclusion=determine_conclusion(org["pathogen"] for org in data["organisms"])
+        )
 
     try:
         html = generate_medical_report_from_report(report, top=args.top)
@@ -434,13 +444,25 @@ def build_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentPar
         ),
     )
     parser.add_argument(
+        "--sample-type",
+        choices=tuple(SAMPLE_TYPES),
+        help=(
+            "Sample site used for pathogen classification. Overrides the site "
+            "derived from 'specimen_type' in the metadata JSON. A sterile site "
+            "(csf, sterile_fluid) reports every listed organism as primary. "
+            "Default: derived from specimen_type, else unknown (the sheet's "
+            "general class is used without site context)."
+        ),
+    )
+    parser.add_argument(
         "--pathogen-sheet",
         default=str(DEFAULT_PATHOGEN_SHEET),
         help=(
             "Path to the pathogen sheet CSV used to classify organisms "
-            "(commensal / potential / opportunistic / primary), keyed by NCBI "
-            "tax_id. Pass an empty value to disable the classification column "
-            "(default: the sheet bundled with hoshi)."
+            "(commensal / potential / opportunistic / primary, with pathogenic "
+            "and commensal body sites), keyed by NCBI tax_id. Pass an empty "
+            "value to disable the classification column (default: the sheet "
+            "bundled with hoshi)."
         ),
     )
     parser.add_argument(

@@ -1,24 +1,41 @@
-"""Pathogen database — reads ``pathogen_sheet.csv`` into a queryable object.
+"""Pathogen classification — ``tax_id`` + sample site -> pathogen sheet -> call.
 
-The sheet is a curated CSV of known pathogens with NCBI ``taxid`` as the
-primary key. Rather than passing raw dicts around, callers construct a
-:class:`PathogenDB` once and query it by ``tax_id``:
+The pathogen sheet (``assets/pathogen_sheet.csv``, curated by TaxTriage) lists
+organisms by NCBI ``taxid`` with a ``general_classification`` and the body sites
+where each is known to be pathogenic or commensal. Classification is one-way:
 
+    resolve_sample_type("Synovial fluid")        # -> SampleType "sterile_fluid"
     db = PathogenDB.from_csv(DEFAULT_PATHOGEN_SHEET)
-    db.classification("1496")        # -> "opportunistic"
-    db.commensal_sites("817")        # -> "gut, stool"
-    db.describe("1496")              # -> "opportunistic"
-    db.describe("817")               # -> "commensal (gut, stool)"
+    db.classify("817", sample_type)               # -> PathogenCall
+    determine_conclusion([...calls...])           # -> "pathogen_detected" | ...
 
-The DB centralises how a sheet row is *encoded* into the single string the
-report shows, so the presentation rule (e.g. appending commensal sites) lives
-in one place instead of being scattered across callers/templates.
+Rules (first match wins), for an organism listed in the sheet:
+
+1. Sterile sample site (CSF, synovial/pleural/peritoneal/... fluid): every listed
+   organism is reported as **primary**.
+2. Sample site is one of the organism's ``pathogenic_sites``: keep the sheet
+   class, subclass "pathogenic at <site>"; counts as a pathogen.
+3. Sample site is one of its ``commensal_sites``: keep the sheet class, subclass
+   "commensal at <site>"; does not count as a pathogen.
+4. Otherwise (site not listed, or no sample site given): keep the sheet class;
+   counts as a pathogen when the class is primary/opportunistic/potential.
+
+Organisms that are not in the sheet are "not listed" and never count as a
+pathogen. The report conclusion is ``pathogen_detected`` when any reported
+organism counts as a pathogen, ``organism_detected`` when organisms were found
+but none count, and ``not_detected`` when nothing was found.
+
+Unlike TaxTriage, a pathogenic-site match does not overwrite the sheet class
+(only a sterile site does), and a single site vocabulary is used for both the
+sample and the sheet, so sample aliases never drift from sheet tokens.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
@@ -32,6 +49,134 @@ _REQUIRED_COLUMNS = ("taxid", "general_classification")
 # container, where there is no repo-root ``assets/`` directory.
 DEFAULT_PATHOGEN_SHEET = Path(__file__).resolve().parent.parent / "assets" / "pathogen_sheet.csv"
 
+# Sheet classes, most to least severe. Anything else in the sheet (blank, typos)
+# is read as "" and treated as unclassified.
+CLASSES = ("primary", "opportunistic", "potential", "commensal")
+PATHOGEN_CLASSES = frozenset({"primary", "opportunistic", "potential"})
+NOT_LISTED = "not_listed"
+
+# Site context (the subclass shown under the class).
+SITE_STERILE = "sterile_site"
+SITE_PATHOGENIC = "pathogenic_at_site"
+SITE_COMMENSAL = "commensal_at_site"
+SITE_NOT_LISTED = "not_listed_for_site"
+SITE_UNKNOWN = "site_unknown"
+
+# Typos seen in the sheet's site columns, fixed at load time so the CSV can be
+# re-synced from TaxTriage verbatim.
+_SITE_TOKEN_FIXES = {"abcess": "abscess"}
+
+
+# ─── Sample types ────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class SampleType:
+    """A sample site the classifier understands.
+
+    ``sheet_sites`` are the sheet site tokens this sample matches (e.g. a sputum
+    sample matches ``sputum``, ``resp``, ``lung`` and ``mucus`` entries).
+    ``sterile`` sites skip the site lookup: everything listed is primary.
+    """
+
+    name: str
+    label: str
+    sheet_sites: frozenset[str] = frozenset()
+    sterile: bool = False
+    aliases: tuple[str, ...] = ()
+
+
+UNKNOWN_SAMPLE_TYPE = SampleType(name="unknown", label="Not specified")
+
+_SAMPLE_TYPE_LIST = (
+    SampleType(
+        "blood", "Blood", frozenset({"blood"}),
+        aliases=("whole blood", "plasma", "serum", "blood culture"),
+    ),
+    SampleType(
+        "csf", "CSF", sterile=True,
+        aliases=("cerebrospinal fluid",),
+    ),
+    SampleType(
+        "sterile_fluid", "Sterile body fluid", sterile=True,
+        aliases=(
+            "sterile", "synovial fluid", "joint fluid", "synovial", "pleural fluid",
+            "peritoneal fluid", "ascitic fluid", "ascites", "pericardial fluid",
+            "bone marrow",
+        ),
+    ),
+    SampleType(
+        "sputum", "Lower respiratory", frozenset({"sputum", "resp", "lung", "mucus"}),
+        aliases=(
+            "lower respiratory", "bal", "bronchoalveolar lavage", "tracheal aspirate",
+            "endotracheal aspirate", "lung",
+        ),
+    ),
+    SampleType(
+        "nasal", "Upper respiratory", frozenset({"nasal", "sinus", "resp"}),
+        aliases=("upper respiratory", "nose", "nasopharyngeal", "np swab", "sinus"),
+    ),
+    SampleType(
+        "oral", "Oral", frozenset({"oral", "teeth"}),
+        aliases=("mouth", "saliva", "dental", "teeth"),
+    ),
+    SampleType(
+        "gut", "Stool / gut", frozenset({"gut", "stool", "feces"}),
+        aliases=("stool", "feces", "faeces", "fecal", "rectal swab"),
+    ),
+    SampleType(
+        "urine", "Urine", frozenset({"urine"}),
+        aliases=("urinary", "urinary tract"),
+    ),
+    SampleType(
+        "vaginal", "Vaginal", frozenset({"vaginal"}),
+        aliases=("vagina", "vaginal swab", "cervical swab"),
+    ),
+    SampleType(
+        "skin", "Skin", frozenset({"skin"}),
+        aliases=("skin swab", "wound", "wound swab"),
+    ),
+    SampleType(
+        "abscess", "Abscess / pus", frozenset({"abscess"}),
+        aliases=("pus",),
+    ),
+    SampleType(
+        "eye", "Eye", frozenset({"eye", "ocular", "cornea"}),
+        aliases=("ocular", "cornea", "conjunctiva"),
+    ),
+    SampleType("ear", "Ear", frozenset({"ear"})),
+    SampleType("bile", "Bile", frozenset({"bile"})),
+)
+
+SAMPLE_TYPES: dict[str, SampleType] = {
+    st.name: st for st in (*_SAMPLE_TYPE_LIST, UNKNOWN_SAMPLE_TYPE)
+}
+
+_SAMPLE_TYPE_ALIASES: dict[str, SampleType] = {}
+for _st in SAMPLE_TYPES.values():
+    for _key in (_st.name, *_st.aliases):
+        _SAMPLE_TYPE_ALIASES[_key] = _st
+
+
+def _normalise_site_text(value: str) -> str:
+    return " ".join(value.strip().lower().replace("_", " ").replace("-", " ").split())
+
+
+def resolve_sample_type(value: str | None) -> SampleType | None:
+    """Map a free-text sample site (name or alias) to a :class:`SampleType`.
+
+    Matching is exact after lower-casing and collapsing ``_``/``-``/spaces.
+    Returns :data:`UNKNOWN_SAMPLE_TYPE` for an empty value and ``None`` when
+    the text is not recognised, so the caller decides how to report that.
+    """
+    if value is None or not str(value).strip():
+        return UNKNOWN_SAMPLE_TYPE
+    text = _normalise_site_text(str(value))
+    return _SAMPLE_TYPE_ALIASES.get(text) or _SAMPLE_TYPE_ALIASES.get(text.replace(" ", "_"))
+
+
+# ─── Sheet records and calls ─────────────────────────────────────────
+
 
 def _clean(value: object) -> str:
     """Normalise a cell to a stripped string ("" for NaN/None)."""
@@ -40,29 +185,89 @@ def _clean(value: object) -> str:
     return str(value).strip()
 
 
+def _site_tokens(value: object) -> frozenset[str]:
+    tokens = (t.strip().lower() for t in _clean(value).split(","))
+    return frozenset(_SITE_TOKEN_FIXES.get(t, t) for t in tokens if t)
+
+
+def _clean_class(value: object) -> str:
+    text = _clean(value).lower()
+    return text if text in CLASSES else ""
+
+
+@dataclass(frozen=True)
+class PathogenCall:
+    """The classification of one organism in one sample.
+
+    ``category`` is what the report shows as the class (the sheet class, or
+    ``primary`` at a sterile site, or :data:`NOT_LISTED`). ``site_context`` and
+    ``subclass`` explain how the sample site affected it. ``counts_as_pathogen``
+    drives the report conclusion.
+    """
+
+    category: str
+    sheet_category: str
+    site_context: str
+    subclass: str
+    counts_as_pathogen: bool
+    high_consequence: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+NOT_LISTED_CALL = PathogenCall(
+    category=NOT_LISTED,
+    sheet_category="",
+    site_context=SITE_UNKNOWN,
+    subclass="",
+    counts_as_pathogen=False,
+)
+
+
 @dataclass(frozen=True)
 class PathogenRecord:
-    """A single pathogen sheet row, reduced to the fields we surface."""
+    """A single pathogen sheet row, reduced to the fields classification uses."""
 
     tax_id: str
-    classification: str          # general_classification
-    commensal_sites: str
-    pathogenic_sites: str
+    name: str
+    classification: str          # general_classification, "" when blank/invalid
+    pathogenic_sites: frozenset[str]
+    commensal_sites: frozenset[str]
     status: str                  # established / putative
     high_consequence: bool
 
-    def describe(self) -> str:
-        """Render the report-facing classification string.
+    def classify(self, sample_type: SampleType = UNKNOWN_SAMPLE_TYPE) -> PathogenCall:
+        """Apply the site-aware rules (see module docstring) to this organism."""
+        sheet_class = self.classification
+        site = sample_type.label
 
-        Commensal organisms carry their expected body sites in parentheses so a
-        "commensal" call is not read as a bare verdict, e.g.
-        ``"commensal (gut, stool)"``. Other classes render as the bare word.
-        """
-        if not self.classification:
-            return ""
-        if self.classification.lower() == "commensal" and self.commensal_sites:
-            return f"{self.classification} ({self.commensal_sites})"
-        return self.classification
+        if sample_type.sterile:
+            note = "" if sheet_class == "primary" or not sheet_class else f"; listed as {sheet_class}"
+            return self._call("primary", SITE_STERILE, f"Sterile site{note}", True)
+
+        if sample_type is UNKNOWN_SAMPLE_TYPE:
+            return self._call(sheet_class, SITE_UNKNOWN, "", sheet_class in PATHOGEN_CLASSES)
+
+        if sample_type.sheet_sites & self.pathogenic_sites:
+            return self._call(sheet_class, SITE_PATHOGENIC, f"Pathogenic at {site}", True)
+
+        if sample_type.sheet_sites & self.commensal_sites:
+            return self._call(sheet_class, SITE_COMMENSAL, f"Commensal at {site}", False)
+
+        return self._call(
+            sheet_class, SITE_NOT_LISTED, f"Not listed for {site}", sheet_class in PATHOGEN_CLASSES
+        )
+
+    def _call(self, category: str, context: str, subclass: str, counts: bool) -> PathogenCall:
+        return PathogenCall(
+            category=category,
+            sheet_category=self.classification,
+            site_context=context,
+            subclass=subclass,
+            counts_as_pathogen=counts,
+            high_consequence=self.high_consequence,
+        )
 
 
 class PathogenDB:
@@ -70,8 +275,6 @@ class PathogenDB:
 
     def __init__(self, records: dict[str, PathogenRecord]) -> None:
         self._records = records
-
-    # ─── Construction ────────────────────────────────────────────────
 
     @classmethod
     def from_csv(cls, path: str | Path) -> PathogenDB:
@@ -85,15 +288,14 @@ class PathogenDB:
                 continue  # first record wins on duplicate tax_id
             records[tax_id] = PathogenRecord(
                 tax_id=tax_id,
-                classification=_clean(row.get("general_classification")),
-                commensal_sites=_clean(row.get("commensal_sites")),
-                pathogenic_sites=_clean(row.get("pathogenic_sites")),
+                name=_clean(row.get("name")),
+                classification=_clean_class(row.get("general_classification")),
+                pathogenic_sites=_site_tokens(row.get("pathogenic_sites")),
+                commensal_sites=_site_tokens(row.get("commensal_sites")),
                 status=_clean(row.get("status")),
                 high_consequence=_clean(row.get("high_consequence")).upper() == "TRUE",
             )
         return cls(records)
-
-    # ─── Lookups ─────────────────────────────────────────────────────
 
     def __contains__(self, tax_id: object) -> bool:
         return str(tax_id) in self._records
@@ -105,30 +307,40 @@ class PathogenDB:
         """Return the full record for ``tax_id`` (``None`` when unknown)."""
         return self._records.get(str(tax_id))
 
-    def classification(self, tax_id: str) -> str | None:
-        """Bare ``general_classification`` (``None`` when unknown)."""
+    def classify(self, tax_id: str, sample_type: SampleType = UNKNOWN_SAMPLE_TYPE) -> PathogenCall:
+        """Classify one organism; unlisted tax_ids get :data:`NOT_LISTED_CALL`."""
         rec = self._records.get(str(tax_id))
-        return rec.classification if rec else None
+        return rec.classify(sample_type) if rec else NOT_LISTED_CALL
 
-    def commensal_sites(self, tax_id: str) -> str | None:
-        rec = self._records.get(str(tax_id))
-        return rec.commensal_sites if rec else None
+    def classify_all(self, sample_type: SampleType = UNKNOWN_SAMPLE_TYPE) -> dict[str, dict[str, Any]]:
+        """``{tax_id: call dict}`` for every record, for the medical report.
 
-    def describe(self, tax_id: str) -> str | None:
-        """Report-facing classification string (``None`` when unknown).
-
-        See :meth:`PathogenRecord.describe` for the encoding rule.
+        Tax_ids absent from the map are not listed in the sheet.
         """
-        rec = self._records.get(str(tax_id))
-        return rec.describe() if rec else None
+        return {tax_id: rec.classify(sample_type).to_dict() for tax_id, rec in self._records.items()}
 
-    def describe_lookup(self) -> dict[str, str]:
-        """Flat ``{tax_id: describe()}`` map for all records.
 
-        Convenient for passing to ``build_medical_report(pathogens=...)`` where
-        the value is combined with the organism table at render time.
-        """
-        return {tax_id: rec.describe() for tax_id, rec in self._records.items()}
+def determine_conclusion(calls: Iterable[PathogenCall | dict[str, Any] | None]) -> str:
+    """Report-level result from the reported organisms' calls.
+
+    One entry per reported organism; ``None`` (no sheet loaded) counts as an
+    organism that is not a pathogen.
+
+    - No organisms                          -> ``"not_detected"``
+    - Any organism counts as a pathogen     -> ``"pathogen_detected"``
+    - Organisms found, none count           -> ``"organism_detected"``
+    """
+    calls = list(calls)
+    if not calls:
+        return "not_detected"
+    for call in calls:
+        if isinstance(call, PathogenCall):
+            counts = call.counts_as_pathogen
+        else:
+            counts = bool(call and call.get("counts_as_pathogen"))
+        if counts:
+            return "pathogen_detected"
+    return "organism_detected"
 
 
 def load_pathogen_sheet(path: str | Path) -> pd.DataFrame:
@@ -150,7 +362,6 @@ def load_pathogen_sheet(path: str | Path) -> pd.DataFrame:
             f"Found: {list(df.columns)}"
         )
 
-    # Normalise the taxid column — strip whitespace, drop empty/NaN rows.
     df["taxid"] = df["taxid"].str.strip()
     df = df[df["taxid"].notna() & (df["taxid"] != "")].copy()
 

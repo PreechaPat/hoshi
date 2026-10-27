@@ -9,9 +9,9 @@ Flow (Option A — everything clinical lives in ``Report.metadata``):
 
 Keeping the clinical envelope in ``metadata`` (rather than typed fields) means
 the whole ``Report`` can be dumped to JSON later without a bespoke schema, and
-per-organism signals such as ``pathogenic`` can be layered in as a plain
-``{tax_id: bool}`` dict that is combined with the experiment-derived organism
-table at render time.
+per-organism signals such as the pathogen call can be layered in as a plain
+``{tax_id: call dict}`` map (see :mod:`hoshi.lib.pathogen`) that is combined
+with the experiment-derived organism table at render time.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from typing import Any
 import pandas as pd
 
 from hoshi.lib.experiment import SummarizedExperiment, species_view
+from hoshi.lib.pathogen import NOT_LISTED_CALL
 from hoshi.lib.report import Report
 
 # Clinical fields the medical template consumes, with render-time defaults.
@@ -54,6 +55,9 @@ _CLINICAL_FIELDS: dict[str, Any] = {
     "reference_db": None,
     "method": None,
     "authorized_by": None,
+    # Pathogen classification context (see hoshi.lib.pathogen)
+    "sample_site": None,
+    "sample_site_sterile": False,
 }
 
 
@@ -61,7 +65,7 @@ def build_medical_report(
     experiment: SummarizedExperiment,
     *,
     clinical: dict[str, Any] | None = None,
-    pathogens: dict[str, bool] | None = None,
+    pathogens: dict[str, dict[str, Any]] | None = None,
     qc_items: list[dict[str, str]] | None = None,
     sequence_identity: dict[str, float] | None = None,
 ) -> Report:
@@ -75,11 +79,11 @@ def build_medical_report(
     clinical : dict, optional
         Clinical envelope (report_id, patient_id, specimen_*, conclusion, ...).
         Stored verbatim in ``Report.metadata``.
-    pathogens : dict[str, str], optional
-        Per-``tax_id`` pathogen classification string (e.g. ``"primary"``,
-        ``"opportunistic"``, ``"commensal (gut, stool)"``), combined with the
-        organism table at render time. Stored under ``metadata["pathogens"]``.
-        Absent tax_ids render as ``N/A`` (unknown).
+    pathogens : dict[str, dict], optional
+        Per-``tax_id`` pathogen call (``PathogenCall.to_dict()``, from
+        ``PathogenDB.classify_all``), combined with the organism table at render
+        time. Stored under ``metadata["pathogens"]``. Tax_ids absent from the
+        map are not listed in the sheet. ``None`` disables classification.
     qc_items : list[dict], optional
         QC rows (each ``{"name": ..., "status": "pass"|"fail"}``). Stored under
         ``metadata["qc_items"]``.
@@ -110,15 +114,17 @@ def _organisms_from_report(report: Report, *, top: int | None = None) -> list[di
     :func:`hoshi.lib.experiment.species_view` (drops classifier meta rows,
     aggregates by ``tax_id``, sorts by abundance, trims to ``top``). Per-OTU
     estimated sequence identity is attached by ``to_dataframe`` and aggregated to
-    the species with ``max()``. ``pathogenic`` holds the pathogen classification
-    string from ``metadata["pathogens"]``, keyed by ``tax_id``.
+    the species with ``max()``. ``pathogen`` holds the call dict from
+    ``metadata["pathogens"]`` keyed by ``tax_id``: the not-listed call when the
+    tax_id is absent, ``None`` when classification is disabled.
     """
     df = report.experiment.to_dataframe(sequence_identity=report.sequence_identity or None)
     df = species_view(df, top=top)
 
     df = df[pd.to_numeric(df["abundance"], errors="coerce").notna()].copy()
 
-    pathogens = report.metadata.get("pathogens", {})
+    pathogens = report.metadata.get("pathogens")
+    not_listed = NOT_LISTED_CALL.to_dict()
 
     organisms: list[dict] = []
     for _, row in df.iterrows():
@@ -140,7 +146,7 @@ def _organisms_from_report(report: Report, *, top: int | None = None) -> list[di
                 "name": str(name).strip(),
                 "abundance": round(float(row["abundance"]) * 100, 2),
                 "identity": round(float(identity), 1) if has_identity else None,
-                "pathogenic": pathogens.get(tax_id),
+                "pathogen": None if pathogens is None else pathogens.get(tax_id, not_listed),
             }
         )
 

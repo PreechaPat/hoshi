@@ -8,15 +8,13 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from hoshi.command.report_medical import (
-    _determine_conclusion,
-    generate_medical_report_from_report,
-)
+from hoshi.command.report_medical import generate_medical_report_from_report
 from hoshi.lib.experiment import SummarizedExperiment
 from hoshi.lib.medical import (
     build_medical_report,
     report_to_medical_data,
 )
+from hoshi.lib.pathogen import DEFAULT_PATHOGEN_SHEET, NOT_LISTED_CALL, SAMPLE_TYPES, PathogenDB
 from hoshi.lib.report import Report
 
 
@@ -71,22 +69,28 @@ def test_flatten_derives_organisms_sorted_and_drops_meta_rows():
 
 
 def test_flatten_combines_pathogens_and_sequence_identity_at_render_time():
+    c_diff = {"category": "opportunistic", "counts_as_pathogen": True}
     report = build_medical_report(
         _make_experiment(),
         clinical=_CLINICAL,
-        pathogens={"1496": True, "562": False},
+        pathogens={"1496": c_diff},
         sequence_identity={"s1:ASV0": 99.8},
     )
     data = report_to_medical_data(report)
     by_name = {o["name"]: o for o in data["organisms"]}
 
-    assert by_name["Clostridioides difficile"]["pathogenic"] is True
+    assert by_name["Clostridioides difficile"]["pathogen"] == c_diff
     assert by_name["Clostridioides difficile"]["identity"] == pytest.approx(99.8)
-    assert by_name["Escherichia coli"]["pathogenic"] is False
     # No sequence identity for this tax_id -> identity stays None.
     assert by_name["Escherichia coli"]["identity"] is None
-    # No pathogen entry for this tax_id -> pathogenic stays None.
-    assert by_name["Enterococcus faecalis"]["pathogenic"] is None
+    # No pathogen entry for this tax_id -> the not-listed call.
+    assert by_name["Enterococcus faecalis"]["pathogen"] == NOT_LISTED_CALL.to_dict()
+
+
+def test_flatten_without_pathogens_leaves_classification_disabled():
+    report = build_medical_report(_make_experiment(), clinical=_CLINICAL)
+    data = report_to_medical_data(report)
+    assert all(o["pathogen"] is None for o in data["organisms"])
 
 
 def test_flatten_top_limits_organisms():
@@ -156,7 +160,7 @@ def test_render_from_report_produces_html_with_report_values():
     report = build_medical_report(
         _make_experiment(),
         clinical=_CLINICAL,
-        pathogens={"1496": True},
+        pathogens={"1496": {"category": "opportunistic", "counts_as_pathogen": True}},
         sequence_identity={"s1:ASV0": 99.8},
         qc_items=[{"name": "Read quality", "status": "pass"}],
     )
@@ -168,30 +172,18 @@ def test_render_from_report_produces_html_with_report_values():
     assert "99.8" in html
 
 
-# ─── _determine_conclusion (bacterial-DNA result logic) ──────────────
+def test_render_shows_class_subclass_and_key():
+    blood = SAMPLE_TYPES["blood"]
+    clinical = dict(_CLINICAL, sample_site=blood.label, sample_site_sterile=False)
+    report = build_medical_report(
+        _make_experiment(),
+        clinical=clinical,
+        pathogens=PathogenDB.from_csv(DEFAULT_PATHOGEN_SHEET).classify_all(blood),
+    )
+    html = generate_medical_report_from_report(report, report_date="31 Aug 2026")
 
-
-def test_determine_conclusion_no_organisms_is_not_detected():
-    assert _determine_conclusion([]) == "not_detected"
-
-
-def test_determine_conclusion_non_commensal_is_pathogen_detected():
-    organisms = [
-        {"name": "Escherichia coli", "pathogenic": "commensal (gut, stool)"},
-        {"name": "Clostridioides difficile", "pathogenic": "primary"},
-    ]
-    assert _determine_conclusion(organisms) == "pathogen_detected"
-
-
-def test_determine_conclusion_unknown_classification_is_pathogen_detected():
-    # Unknown (None/empty) classification is treated as non-commensal.
-    assert _determine_conclusion([{"name": "X", "pathogenic": None}]) == "pathogen_detected"
-    assert _determine_conclusion([{"name": "Y", "pathogenic": ""}]) == "pathogen_detected"
-
-
-def test_determine_conclusion_all_commensal_is_organism_detected():
-    organisms = [
-        {"name": "Escherichia coli", "pathogenic": "commensal (gut, stool)"},
-        {"name": "Bacteroides fragilis", "pathogenic": "Commensal (gut)"},
-    ]
-    assert _determine_conclusion(organisms) == "organism_detected"
+    assert "<th>Classification</th>" in html
+    assert "Classification site</span><span class=\"field-value\">Blood" in html
+    # E. coli: commensal class, listed pathogenic in blood.
+    assert "Commensal" in html and "Pathogenic at Blood" in html
+    assert "Commensal at site: the organism is normal flora" in html

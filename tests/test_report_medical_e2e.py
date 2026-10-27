@@ -9,6 +9,8 @@ import argparse
 import json
 from pathlib import Path
 
+import pytest
+
 from hoshi.command import report_medical
 from hoshi.lib.pathogen import DEFAULT_PATHOGEN_SHEET
 
@@ -28,6 +30,8 @@ def _args(input_path: str, output: Path, **overrides) -> argparse.Namespace:
         output_pdf=None,
         classifier=None,
         reference_db=None,
+        conclusion=None,
+        sample_type=None,
     )
     defaults.update(overrides)
     return argparse.Namespace(**defaults)
@@ -373,3 +377,72 @@ def test_e2e_conclusion_flag_overrides_auto_derived(tmp_path):
 
     assert exit_code == 0
     assert "NOT DETECTED" in out.read_text(encoding="utf-8")
+
+
+
+# ─── e2e sample site (site-aware pathogen classification) ────────────
+
+
+def test_e2e_sample_type_flag_adds_site_context(tmp_path):
+    out = tmp_path / "report.html"
+    assert report_medical.run(_args(_EMU_TSV, out, sample_type="gut", top=10)) == 0
+    html = out.read_text(encoding="utf-8")
+    assert "Classification site</span><span class=\"field-value\">Stool / gut</span>" in html
+    assert "Commensal at Stool / gut" in html
+    # C. difficile is pathogenic in the gut, so the result is still a pathogen.
+    assert "Pathogenic at Stool / gut" in html
+    assert "PATHOGEN DETECTED" in html
+    # Salmonella / Yersinia are high-consequence -> star legend shown.
+    assert "High-consequence pathogen." in html
+
+
+def test_e2e_sterile_specimen_from_metadata(tmp_path):
+    meta = _write_metadata(
+        tmp_path,
+        {
+            "report_metadata": {
+                "report_id": "R1",
+                "patient_id": "P1",
+                "specimen_id": "S1",
+                "specimen_type": "Synovial fluid",
+                "collection_date": "01 Jan 2026",
+            }
+        },
+    )
+    out = tmp_path / "report.html"
+    assert report_medical.run(_args(_EMU_TSV, out, metadata=str(meta))) == 0
+    html = out.read_text(encoding="utf-8")
+    assert "Sterile body fluid (sterile)" in html
+    assert "Sterile site; listed as commensal" in html
+    assert "PATHOGEN DETECTED" in html
+
+
+def test_e2e_unrecognised_specimen_warns_and_uses_unknown(tmp_path, capsys):
+    meta = _write_metadata(
+        tmp_path,
+        {
+            "report_metadata": {
+                "report_id": "R1",
+                "patient_id": "P1",
+                "specimen_id": "S1",
+                "specimen_type": "Mystery swab",
+                "collection_date": "01 Jan 2026",
+            }
+        },
+    )
+    out = tmp_path / "report.html"
+    assert report_medical.run(_args(_EMU_TSV, out, metadata=str(meta))) == 0
+    assert "Mystery swab" in capsys.readouterr().err
+    html = out.read_text(encoding="utf-8")
+    assert "Classification site</span><span class=\"field-value\">Not specified</span>" in html
+    assert "No classification site: the general class applies" in html
+
+
+def test_parser_sample_type_validates_choices():
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers()
+    report_medical.build_parser(sub)
+    assert parser.parse_args(["report-medical", "in", "--sample-type", "blood"]).sample_type == "blood"
+    assert parser.parse_args(["report-medical", "in"]).sample_type is None
+    with pytest.raises(SystemExit):
+        parser.parse_args(["report-medical", "in", "--sample-type", "moon"])

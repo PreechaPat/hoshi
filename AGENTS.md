@@ -27,7 +27,8 @@ annotates bacteria based on their `tax_id` using the
 `src/hoshi/assets/pathogen_sheet.csv` is the source of truth for classifying
 organisms into pathogen classes (commensal / potential / opportunistic /
 primary), matched on its `taxid` column. Most entries are bacteria; the sheet
-also lists some viruses, fungi and protists.
+also lists some viruses, fungi and protists. Classification is site-aware
+(tax_id + sample site → call) and lives entirely in `src/hoshi/lib/pathogen.py`.
 
 ### Microbiome report
 Single-sample (`hoshi report-single`) and multi-sample (`hoshi report-multi`,

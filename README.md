@@ -147,9 +147,29 @@ Run `uv run hoshi <command> --help` for the full flag list of any command.
   renders as a blank signature line. See
   `test_data/medical/metadata_only.json` for a complete example.
 - `--pathogen-sheet PATH` — CSV mapping NCBI `tax_id` → pathogen class
-  (commensal / potential / opportunistic / primary). Default: the pathogen
-  sheet bundled with hoshi (`src/hoshi/assets/pathogen_sheet.csv`). Pass an
+  (commensal / potential / opportunistic / primary) plus the body sites where
+  each organism is pathogenic or commensal. Default: the pathogen sheet bundled
+  with hoshi (`src/hoshi/assets/pathogen_sheet.csv`, from TaxTriage). Pass an
   empty value to disable the column.
+- `--sample-type SITE` — sample site used for classification: `blood`, `csf`,
+  `sterile_fluid`, `sputum`, `nasal`, `oral`, `gut`, `urine`, `vaginal`,
+  `skin`, `abscess`, `eye`, `ear`, `bile` or `unknown`. When omitted, the site
+  is derived from `specimen_type` in the metadata (e.g. "Synovial fluid" →
+  `sterile_fluid`, "Stool" → `gut`). An unrecognised specimen type prints a
+  warning and falls back to `unknown`.
+- Classification rules (`src/hoshi/lib/pathogen.py`). The report shows the
+  sheet class with the site context as a subclass:
+  1. Sterile site (`csf`, `sterile_fluid`): every listed organism is Primary.
+  2. Site is one of the organism's pathogenic sites: "Pathogenic at <site>";
+     counts as a pathogen.
+  3. Site is one of its commensal sites: "Commensal at <site>"; does not count.
+  4. Otherwise, or with an `unknown` site: the class decides; primary,
+     opportunistic and potential count.
+
+  Organisms not in the sheet are "Not listed" and do not count. The result is
+  PATHOGEN DETECTED if any reported organism counts, ORGANISM DETECTED if
+  organisms were found but none count, and NOT DETECTED if none were found.
+  ★ marks high-consequence pathogens.
 - `--classifier NAME` / `--reference-db NAME` — classifier and reference
   database that produced the input, shown under Analytical Evidence. Meant for
   calling pipelines (envKRAFT passes e.g. `savont` and the database file name);
