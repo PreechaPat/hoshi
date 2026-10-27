@@ -331,3 +331,19 @@ def test_e2e_pdf_written_via_flag_and_custom_path(tmp_path):
     )
     assert _is_pdf(custom_pdf)
 
+
+
+# ─── e2e empty input (no organisms) ──────────────────────────────────
+
+
+def test_e2e_empty_input_renders_not_detected(tmp_path):
+    cases = (
+        ("savont", "test_data/savont_output/test_ind/savont-out-negative01"),
+        ("emu", "test_data/emu_output/empty/empty_rel-abundance.tsv"),
+    )
+    for fmt, path in cases:
+        out = tmp_path / f"{fmt}.html"
+        exit_code = report_medical.run(_args(path, out, input_format=fmt))
+
+        assert exit_code == 0
+        assert "NOT DETECTED" in out.read_text(encoding="utf-8")

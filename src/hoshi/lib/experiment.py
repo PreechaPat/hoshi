@@ -505,8 +505,9 @@ class SummarizedExperiment:
         if "counts" in self.assays:
             data["estimated counts"] = self.assays["counts"][sample]
 
-        # Add row_data (tax_id + taxonomy)
-        if not self.row_data.empty:
+        # Add row_data (tax_id + taxonomy). Join on columns, not rows, so an
+        # experiment with zero features still yields the tax_id/taxonomy columns.
+        if len(self.row_data.columns) > 0:
             data = data.join(self.row_data)
 
         # Surface the feature index (OTU/ASV id) as a regular ``feature_id``

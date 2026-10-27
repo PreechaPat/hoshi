@@ -49,3 +49,44 @@ def test_convert_savont_to_table_writes_file(tmp_path):
     # Sequence identity is a percentage in 0–100 for every species row.
     assert df["sequence_identity"].notna().all()
     assert ((df["sequence_identity"] >= 0) & (df["sequence_identity"] <= 100)).all()
+
+
+# ─── Empty input (no reads/ASVs, e.g. a negative control) ────────────
+
+SAVONT_EMPTY_DIR = "test_data/savont_output/test_ind/savont-out-negative01"
+EMU_EMPTY = "test_data/emu_output/empty/empty_rel-abundance.tsv"
+
+
+def test_convert_empty_savont_to_table_is_header_only(tmp_path):
+    out = tmp_path / "empty.tsv"
+    code = cli.main(
+        ["convert", "--input-format", "savont", "--output-format", "table",
+         SAVONT_EMPTY_DIR, "-o", str(out)]
+    )
+    assert code == 0
+    df = pd.read_csv(out, sep="\t")
+    assert list(df.columns) == _COUNT_TABLE_COLUMNS
+    assert df.empty
+
+
+def test_convert_empty_emu_to_table_is_header_only(tmp_path):
+    out = tmp_path / "empty.tsv"
+    code = cli.main(
+        ["convert", "--input-format", "emu", "--output-format", "table",
+         EMU_EMPTY, "-o", str(out)]
+    )
+    assert code == 0
+    df = pd.read_csv(out, sep="\t")
+    assert list(df.columns) == _COUNT_TABLE_COLUMNS
+    assert df.empty
+
+
+def test_convert_empty_input_to_kraken2_succeeds(tmp_path):
+    for fmt, path in (("savont", SAVONT_EMPTY_DIR), ("emu", EMU_EMPTY)):
+        out = tmp_path / f"{fmt}.kraken2.txt"
+        code = cli.main(
+            ["convert", "--input-format", fmt, "--output-format", "kraken2",
+             path, "-o", str(out)]
+        )
+        assert code == 0
+        assert out.exists()

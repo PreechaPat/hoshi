@@ -244,7 +244,11 @@ class SavontReader:
             rows.append(row)
 
         if not rows:
-            raise ValueError(f"No ASVs found in {self.feature_table_path}.")
+            # No ASVs (e.g. a negative control): an empty table with the same
+            # columns, so downstream outputs are empty rather than an error.
+            return pd.DataFrame(
+                columns=["asv_header", "depth", "alignment_identity", *_TAXONOMY_COLUMNS]
+            ).astype({"depth": int})
 
         return pd.DataFrame(rows)
 
