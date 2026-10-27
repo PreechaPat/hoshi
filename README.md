@@ -31,6 +31,10 @@ which classifier produced the data.
 > (`libpango`, `libcairo`, `libgdk-pixbuf`). On Debian/Ubuntu:
 > `apt-get install libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0`.
 > A `Dockerfile` is provided if you'd rather not install these system-wide.
+> To build and push the image for the current commit straight to GHCR (no git
+> push needed), run `scripts/publish-image.sh`; it prints the image reference
+> (`ghcr.io/<owner>/hoshi:sha-<sha10>`). One-time setup:
+> `gh auth refresh -h github.com -s write:packages`.
 
 ## Setup
 
