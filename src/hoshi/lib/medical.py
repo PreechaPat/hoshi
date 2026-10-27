@@ -50,6 +50,7 @@ _CLINICAL_FIELDS: dict[str, Any] = {
     # Report-level result / method
     "status": "Final",
     "conclusion": "not_detected",
+    "classifier": None,
     "reference_db": None,
     "method": None,
     "authorized_by": None,

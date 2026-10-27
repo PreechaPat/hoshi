@@ -26,6 +26,8 @@ def _args(input_path: str, output: Path, **overrides) -> argparse.Namespace:
         output=str(output),
         pdf=False,
         output_pdf=None,
+        classifier=None,
+        reference_db=None,
     )
     defaults.update(overrides)
     return argparse.Namespace(**defaults)
@@ -149,6 +151,78 @@ def test_e2e_grouped_metadata_shape_flattens_and_renders(tmp_path):
     assert "16S ref DB v2026.08" in html
     assert "Broad-range 16S amplification" in html
 
+
+# ─── e2e classifier / reference-db flags ─────────────────────────────
+
+
+def test_e2e_classifier_and_reference_db_flags_render(tmp_path):
+    out = tmp_path / "report.html"
+    exit_code = report_medical.run(
+        _args(
+            _SAVONT_DIR,
+            out,
+            input_format="savont",
+            classifier="savont",
+            reference_db="silva_138_savont_db",
+        )
+    )
+
+    assert exit_code == 0
+    html = out.read_text(encoding="utf-8")
+    assert "<th style=\"width:170px\">Classifier</th><td>savont</td>" in html
+    assert "silva_138_savont_db" in html
+
+
+def test_e2e_classifier_row_hidden_when_absent(tmp_path):
+    out = tmp_path / "report.html"
+    assert report_medical.run(_args(_EMU_TSV, out)) == 0
+    html = out.read_text(encoding="utf-8")
+    assert ">Classifier</th>" not in html
+    assert "Validated bacterial 16S reference database" in html
+
+
+def test_e2e_flags_override_metadata_json(tmp_path):
+    meta = _write_metadata(
+        tmp_path,
+        {
+            "report_metadata": {
+                "report_id": "R1",
+                "patient_id": "P1",
+                "specimen_id": "S1",
+                "specimen_type": "Blood",
+                "collection_date": "01 Jan 2026",
+                "classifier": "json-classifier",
+            },
+            "method": {"reference_db": "json-db"},
+        },
+    )
+    out = tmp_path / "report.html"
+    exit_code = report_medical.run(
+        _args(
+            _EMU_TSV,
+            out,
+            metadata=str(meta),
+            classifier="emu",
+            reference_db="emu_db_v3",
+        )
+    )
+
+    assert exit_code == 0
+    html = out.read_text(encoding="utf-8")
+    assert "emu_db_v3" in html
+    assert "json-db" not in html
+    assert "json-classifier" not in html
+
+
+def test_parser_accepts_classifier_and_reference_db():
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers()
+    report_medical.build_parser(sub)
+    args = parser.parse_args(
+        ["report-medical", "in", "--classifier", "savont", "--reference-db", "db"]
+    )
+    assert args.classifier == "savont"
+    assert args.reference_db == "db"
 
 
 def test_e2e_report_date_falls_back_when_absent(tmp_path):

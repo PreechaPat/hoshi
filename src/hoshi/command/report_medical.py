@@ -60,6 +60,7 @@ _CLINICAL_KEYS = (
     # Report-level result / method
     "status",
     "conclusion",
+    "classifier",
     "reference_db",
     "method",
     "authorized_by",
@@ -114,6 +115,7 @@ def generate_medical_report(data: dict, report_date: str | None = None) -> str:
         conclusion=data.get("conclusion", "not_detected"),
         organisms=data.get("organisms", []),
         qc_items=qc_items,
+        classifier=data.get("classifier"),
         reference_db=data.get("reference_db"),
         method=data.get("method"),
         authorized_by=data.get("authorized_by"),
@@ -222,15 +224,24 @@ def _load_pathogens(sheet_arg: str | None) -> dict[str, str] | None:
     return PathogenDB.from_csv(sheet_arg).describe_lookup()
 
 
-def _build_clinical(meta: dict) -> dict:
-    """Build the clinical envelope from metadata.
+def _build_clinical(meta: dict, args: argparse.Namespace) -> dict:
+    """Build the clinical envelope from metadata plus CLI overrides.
 
     Missing keys are passed through as ``None`` (not the literal ``"N/A"``).
     Presentation defaults are owned entirely by the Jinja2 template, which
     renders ``"N/A"`` for absent identifying fields and a blank signature line
     (``____``) for an absent ``authorized_by``.
+
+    ``--classifier`` / ``--reference-db`` let a calling pipeline stamp the
+    classifier and database it actually ran; when given they take precedence
+    over the same fields in the metadata JSON.
     """
-    return {key: meta.get(key) for key in _CLINICAL_KEYS}
+    clinical = {key: meta.get(key) for key in _CLINICAL_KEYS}
+    for key in ("classifier", "reference_db"):
+        value = getattr(args, key, None)
+        if value:
+            clinical[key] = value
+    return clinical
 
 
 def _is_commensal(pathogenic: str | None) -> bool:
@@ -296,7 +307,7 @@ def run(args: argparse.Namespace) -> int:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    clinical = _build_clinical(meta)
+    clinical = _build_clinical(meta, args)
     qc_items = meta.get("qc_items")
 
     # Per-tax_id pathogen classification from the sheet (commensal / potential /
@@ -383,6 +394,22 @@ def build_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentPar
             "ordering_physician, healthcare_provider, authorized_by, ...) and "
             "'method' (reference_db, method), with 'qc_items' at the top level. "
             "Omitted fields fall back to 'N/A'."
+        ),
+    )
+    parser.add_argument(
+        "--classifier",
+        help=(
+            "Name of the taxonomic classifier that produced the input (e.g. "
+            "'savont'), shown in the report's Analytical Evidence. Overrides "
+            "'classifier' in the metadata JSON."
+        ),
+    )
+    parser.add_argument(
+        "--reference-db",
+        help=(
+            "Name of the reference database used for classification (e.g. a "
+            "database file or directory name). Overrides 'reference_db' in the "
+            "metadata JSON."
         ),
     )
     parser.add_argument(

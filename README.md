@@ -146,6 +146,10 @@ Run `uv run hoshi <command> --help` for the full flag list of any command.
   (commensal / potential / opportunistic / primary). Default: the pathogen
   sheet bundled with hoshi (`src/hoshi/assets/pathogen_sheet.csv`). Pass an
   empty value to disable the column.
+- `--classifier NAME` / `--reference-db NAME` — classifier and reference
+  database that produced the input, shown under Analytical Evidence. Meant for
+  calling pipelines (envKRAFT passes e.g. `savont` and the database file name);
+  they override `classifier` / `reference_db` from the metadata JSON.
 - `--top N` — number of top organisms to include (default: 5).
 
 ## Architecture at a glance

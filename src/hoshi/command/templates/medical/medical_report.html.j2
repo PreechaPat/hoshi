@@ -301,6 +301,10 @@
     <tr><th style="width:170px">Result classification</th><td>Not detected</td></tr>
     <tr><th style="width:170px">Reporting criteria</th><td>No bacterial taxon exceeded validated detection and background thresholds</td></tr>
     {% endif %}
+    {# classifier is optional: set by --classifier or the metadata JSON #}
+    {% if classifier %}
+    <tr><th style="width:170px">Classifier</th><td>{{ classifier }}</td></tr>
+    {% endif %}
     <tr><th style="width:170px">Reference database</th><td>{{ reference_db or "Validated bacterial 16S reference database" }}</td></tr>
   </table>
 
