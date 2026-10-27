@@ -184,7 +184,7 @@ def test_render_shows_class_subclass_and_key():
 
     assert "<th>Classification</th>" in html
     assert "Classification site</span><span class=\"field-value\">Stool / gut" in html
-    # Rendered as "Class (subclass)" with the subclass underlined.
-    assert "Commensal <span class=\"subclass\">(<u>Commensal at Stool / gut</u>)</span>" in html
-    assert "Opportunistic <span class=\"subclass\">(<u>Pathogenic at Stool / gut</u>)</span>" in html
+    # Rendered as "Class (subclass)".
+    assert "Commensal <span class=\"subclass\">(Commensal at Stool / gut)</span>" in html
+    assert "Opportunistic <span class=\"subclass\">(Pathogenic at Stool / gut)</span>" in html
     assert "Commensal at site: the organism is normal flora" in html

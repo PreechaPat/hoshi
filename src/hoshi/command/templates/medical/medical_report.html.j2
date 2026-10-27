@@ -293,8 +293,8 @@
       {% elif not call.category %}{% set label = "Unclassified" %}
       {% else %}{% set label = call.category | capitalize %}{% endif %}
       <td class="{{ ('status-danger' if call.category == 'primary' else 'status-warn') if call.counts_as_pathogen else '' }}">
-        {# Shown as "Class (subclass)"; the class carries the colour, the subclass (site context) stays black and underlined because it decides whether the organism counts #}
-        {{ label }}{% if call.high_consequence %} &#9733;{% endif %}{% if call.subclass %} <span class="subclass">(<u>{{ call.subclass }}</u>)</span>{% endif %}
+        {# Shown as "Class (subclass)"; the class carries the colour, the subclass (site context) stays plain black #}
+        {{ label }}{% if call.high_consequence %} &#9733;{% endif %}{% if call.subclass %} <span class="subclass">({{ call.subclass }})</span>{% endif %}
       </td>
       {% endif %}
     </tr>
@@ -304,7 +304,7 @@
   {# Plain-language statement of the rules in hoshi.lib.pathogen; keep the two in sync #}
   <div class="class-key">
     Classification uses the pathogen sheet (NCBI tax_id) and the classification site
-    ({{ sample_site or "not specified" }}), shown as <em>Class (<u>site context</u>)</em>.
+    ({{ sample_site or "not specified" }}), shown as <em>Class (site context)</em>.
     Coloured entries count towards PATHOGEN DETECTED.
     <ul>
       {% if sample_site_sterile %}
