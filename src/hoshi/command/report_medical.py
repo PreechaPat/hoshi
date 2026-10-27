@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import textwrap
 from datetime import datetime
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from hoshi.lib.pathogen import (
     UNKNOWN_SAMPLE_TYPE,
     PathogenDB,
     SampleType,
+    describe_sample_types,
     determine_conclusion,
     resolve_sample_type,
 )
@@ -384,14 +386,21 @@ def build_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentPar
     parser = subparsers.add_parser(
         "report-medical",
         help="Generate a 16S rRNA medical detection report as HTML (end to end).",
-        description=(
+        description=textwrap.fill(
             "Generate a clinical-style HTML report for 16S rRNA bacterial detection. "
             "Consumes a single-sample classifier output (EMU *_rel-abundance.tsv file "
             "or a Savont output directory) plus an optional clinical metadata JSON, "
             "builds a Report intermediate, and renders HTML in one step. Missing "
             "clinical fields fall back to 'N/A' (an omitted authorized_by renders "
-            "as a blank signature line)."
+            "as a blank signature line).",
+            width=79,
         ),
+        epilog=(
+            "Sample sites (--sample-type, or matched from specimen_type in the\n"
+            "metadata JSON; case-insensitive, '_', '-' and spaces are interchangeable):\n"
+            f"{describe_sample_types()}"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "input",
@@ -447,11 +456,12 @@ def build_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentPar
         "--sample-type",
         choices=tuple(SAMPLE_TYPES),
         help=(
-            "Sample site used for pathogen classification. Overrides the site "
-            "derived from 'specimen_type' in the metadata JSON. A sterile site "
-            "(blood, csf, sterile_fluid) reports every listed organism as primary. "
-            "Default: derived from specimen_type, else unknown (the sheet's "
-            "general class is used without site context)."
+            "Sample site used for pathogen classification (see the site list "
+            "below). Overrides the site derived from 'specimen_type' in the "
+            "metadata JSON. A sterile site (blood, csf, sterile_fluid) reports "
+            "every listed organism as primary. Default: derived from "
+            "specimen_type, else unknown (the sheet's general class is used "
+            "without site context)."
         ),
     )
     parser.add_argument(

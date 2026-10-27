@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from hoshi.command import report_medical
-from hoshi.lib.pathogen import DEFAULT_PATHOGEN_SHEET
+from hoshi.lib.pathogen import DEFAULT_PATHOGEN_SHEET, SAMPLE_TYPES
 
 _EMU_TSV = "test_data/emu_output/test_ind/sample01/sample01_rel-abundance.tsv"
 _SAVONT_DIR = "test_data/savont_output/test_ind/savont-out-sample01"
@@ -446,3 +446,17 @@ def test_parser_sample_type_validates_choices():
     assert parser.parse_args(["report-medical", "in"]).sample_type is None
     with pytest.raises(SystemExit):
         parser.parse_args(["report-medical", "in", "--sample-type", "moon"])
+
+
+
+def test_help_lists_every_sample_site_and_alias(capsys):
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers()
+    report_medical.build_parser(sub)
+    with pytest.raises(SystemExit):
+        parser.parse_args(["report-medical", "--help"])
+    out = capsys.readouterr().out
+    for st in SAMPLE_TYPES.values():
+        assert f"  {st.name} " in out
+    assert "synovial fluid" in out
+    assert "Blood (sterile)" in out

@@ -51,6 +51,7 @@ Design decisions (agreed with the lab; change them here, not in callers):
 
 from __future__ import annotations
 
+import textwrap
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -193,6 +194,24 @@ def resolve_sample_type(value: str | None) -> SampleType | None:
         return UNKNOWN_SAMPLE_TYPE
     text = _normalise_site_text(str(value))
     return _SAMPLE_TYPE_ALIASES.get(text) or _SAMPLE_TYPE_ALIASES.get(text.replace(" ", "_"))
+
+
+def describe_sample_types(width: int = 79) -> str:
+    """Plain-text list of sample sites and their aliases, for CLI help."""
+    name_width = max(len(name) for name in SAMPLE_TYPES)
+    indent = " " * (name_width + 4)
+    blocks = []
+    for st in SAMPLE_TYPES.values():
+        text = f"{st.label}{' (sterile)' if st.sterile else ''}"
+        if st.aliases:
+            text += f"; also: {', '.join(st.aliases)}"
+        blocks.append(
+            textwrap.fill(
+                text, width=width,
+                initial_indent=f"  {st.name:<{name_width}}  ", subsequent_indent=indent,
+            )
+        )
+    return "\n".join(blocks)
 
 
 # ─── Sheet records and calls ─────────────────────────────────────────
