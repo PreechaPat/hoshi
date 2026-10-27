@@ -137,7 +137,14 @@
   .status-danger{color:#9b1c1c; font-weight:700}
   .status-ok{color:#137333; font-weight:700}
   .status-warn{color:#c05600; font-weight:700}
-  .subclass{font-weight:400}
+  .subclass{font-weight:400; color:#1a1a1a}
+  /* Fixed column widths so the table looks the same whatever the content. */
+  .species-table{table-layout:fixed}
+  .species-table td{overflow-wrap:anywhere}
+  .species-table .col-species{width:34%}
+  .species-table .col-abundance{width:13%}
+  .species-table .col-identity{width:15%}
+  .species-table .col-class{width:38%}
   .class-key{font-size:11px; color:#444; margin:6px 0 0}
   .class-key ul{margin:2px 0 0; padding-left:18px}
 
@@ -262,7 +269,10 @@
   <p>The sample did not complete analysis, so no result can be reported. Re-test is recommended.</p>
   {% elif organisms %}
   {% set classified = organisms | selectattr("pathogen") | list %}
-  <table>
+  <table class="species-table">
+    <colgroup>
+      <col class="col-species"><col class="col-abundance"><col class="col-identity"><col class="col-class">
+    </colgroup>
     <tr>
       <th>Species</th>
       <th>Abundance (%)</th>
@@ -283,7 +293,7 @@
       {% elif not call.category %}{% set label = "Unclassified" %}
       {% else %}{% set label = call.category | capitalize %}{% endif %}
       <td class="{{ ('status-danger' if call.category == 'primary' else 'status-warn') if call.counts_as_pathogen else '' }}">
-        {# Shown as "Class (subclass)"; the subclass (site context) is underlined because it decides whether the organism counts #}
+        {# Shown as "Class (subclass)"; the class carries the colour, the subclass (site context) stays black and underlined because it decides whether the organism counts #}
         {{ label }}{% if call.high_consequence %} &#9733;{% endif %}{% if call.subclass %} <span class="subclass">(<u>{{ call.subclass }}</u>)</span>{% endif %}
       </td>
       {% endif %}
@@ -304,7 +314,7 @@
       <li>Commensal at site: the organism is normal flora at this site; does not count.</li>
       <li>Not listed for site: the general class applies; Primary, Opportunistic and Potential count.</li>
       {% else %}
-      <li>Site not specified: the general class applies without site context; Primary, Opportunistic and Potential count.</li>
+      <li>No site context: the general class applies; Primary, Opportunistic and Potential count.</li>
       {% endif %}
       <li>Not listed: the organism is not in the pathogen sheet; does not count.</li>
       {% if classified | map(attribute="pathogen") | selectattr("high_consequence") | list %}

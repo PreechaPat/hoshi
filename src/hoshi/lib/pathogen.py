@@ -16,8 +16,9 @@ the subclass is the site-specific context.
 1. Sterile sample site (blood, CSF, synovial/pleural/peritoneal/... fluid):
    every listed organism is reported as **primary** — "Primary (Sterile site;
    listed as commensal)".
-2. No sample site given: keep the sheet class — "(Site not specified)"; counts
-   as a pathogen when the class is primary/opportunistic/potential.
+2. No sample site given: keep the sheet class with no subclass (commensals show
+   their normal-flora sites); counts as a pathogen when the class is
+   primary/opportunistic/potential.
 3. Sample site is one of the organism's ``pathogenic_sites``: keep the sheet
    class — "(Pathogenic at <site>)"; counts as a pathogen.
 4. Sample site is one of its ``commensal_sites``: keep the sheet class —
@@ -41,9 +42,9 @@ Design decisions (agreed with the lab; change them here, not in callers):
   the subclass keeps their original class visible.
 - Organisms missing from the sheet do not count as pathogens. Previously any
   unlisted organism made the result PATHOGEN DETECTED.
-- No sample site defaults to "unknown": the sheet class alone decides, and the
-  subclass says the site was not specified so the call is not read as
-  site-checked.
+- No sample site defaults to "unknown": the sheet class alone decides. The
+  report header says the classification site is not specified, so the
+  subclass does not repeat it.
 - One site vocabulary (``SampleType.sheet_sites``) matches sample sites to the
   sheet's raw site tokens. TaxTriage chains two normalizers that disagree
   (e.g. sputum vs mucus), so we do not port them.
@@ -288,12 +289,13 @@ class PathogenRecord:
             return self._call("primary", SITE_STERILE, f"Sterile site{note}", True)
 
         if sample_type is UNKNOWN_SAMPLE_TYPE:
-            # Decision: no site -> sheet class decides; say so in the subclass.
-            # Commensals keep their normal-flora sites, as the old
-            # "commensal (gut, stool)" label did.
-            subclass = "Site not specified"
+            # Decision: no site -> sheet class decides, no subclass (the report
+            # already shows "Classification site: Not specified"). Commensals
+            # keep their normal-flora sites, as the old "commensal (gut, stool)"
+            # label did.
+            subclass = ""
             if sheet_class == "commensal" and self.commensal_sites:
-                subclass += f"; commensal at {', '.join(sorted(self.commensal_sites))}"
+                subclass = f"Commensal at {', '.join(sorted(self.commensal_sites))}"
             return self._call(sheet_class, SITE_UNKNOWN, subclass, sheet_class in PATHOGEN_CLASSES)
 
         if sample_type.sheet_sites & self.pathogenic_sites:

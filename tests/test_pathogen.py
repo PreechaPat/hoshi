@@ -132,8 +132,8 @@ def test_site_not_listed_falls_back_to_class(db):
 def test_unknown_site_uses_class_without_context(db):
     assert db.classify("1496").site_context == SITE_UNKNOWN
     assert db.classify("1496").counts_as_pathogen
-    assert db.classify("1496").subclass == "Site not specified"
-    assert db.classify("817").subclass == "Site not specified; commensal at gut, stool"
+    assert db.classify("1496").subclass == ""
+    assert db.classify("817").subclass == "Commensal at gut, stool"
     assert not db.classify("817").counts_as_pathogen
 
 

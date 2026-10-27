@@ -435,7 +435,8 @@ def test_e2e_unrecognised_specimen_warns_and_uses_unknown(tmp_path, capsys):
     assert "Mystery swab" in capsys.readouterr().err
     html = out.read_text(encoding="utf-8")
     assert "Classification site</span><span class=\"field-value\">Not specified</span>" in html
-    assert "Site not specified: the general class applies" in html
+    assert "No site context: the general class applies" in html
+    assert "Site not specified" not in html
 
 
 def test_parser_sample_type_validates_choices():
