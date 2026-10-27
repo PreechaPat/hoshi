@@ -137,7 +137,7 @@
   .status-danger{color:#9b1c1c; font-weight:700}
   .status-ok{color:#137333; font-weight:700}
   .status-warn{color:#c05600; font-weight:700}
-  .subclass{display:block; font-size:11px; font-weight:400; color:#555}
+  .subclass{font-weight:400}
   .class-key{font-size:11px; color:#444; margin:6px 0 0}
   .class-key ul{margin:2px 0 0; padding-left:18px}
 
@@ -283,8 +283,8 @@
       {% elif not call.category %}{% set label = "Unclassified" %}
       {% else %}{% set label = call.category | capitalize %}{% endif %}
       <td class="{{ ('status-danger' if call.category == 'primary' else 'status-warn') if call.counts_as_pathogen else '' }}">
-        {{ label }}{% if call.high_consequence %} &#9733;{% endif %}
-        {% if call.subclass %}<span class="subclass">{{ call.subclass }}</span>{% endif %}
+        {# Shown as "Class (subclass)"; the subclass (site context) is underlined because it decides whether the organism counts #}
+        {{ label }}{% if call.high_consequence %} &#9733;{% endif %}{% if call.subclass %} <span class="subclass">(<u>{{ call.subclass }}</u>)</span>{% endif %}
       </td>
       {% endif %}
     </tr>
@@ -294,16 +294,17 @@
   {# Plain-language statement of the rules in hoshi.lib.pathogen; keep the two in sync #}
   <div class="class-key">
     Classification uses the pathogen sheet (NCBI tax_id) and the classification site
-    ({{ sample_site or "not specified" }}). Coloured entries count towards PATHOGEN DETECTED.
+    ({{ sample_site or "not specified" }}), shown as <em>Class (<u>site context</u>)</em>.
+    Coloured entries count towards PATHOGEN DETECTED.
     <ul>
       {% if sample_site_sterile %}
-      <li>Sterile site: every organism listed in the sheet is reported as Primary.</li>
+      <li>Sterile site: every organism listed in the sheet is reported as Primary; its original class is noted.</li>
       {% elif sample_site %}
       <li>Pathogenic at site: the organism is known to cause disease at this site; counts as a pathogen.</li>
       <li>Commensal at site: the organism is normal flora at this site; does not count.</li>
       <li>Not listed for site: the general class applies; Primary, Opportunistic and Potential count.</li>
       {% else %}
-      <li>No classification site: the general class applies; Primary, Opportunistic and Potential count.</li>
+      <li>Site not specified: the general class applies without site context; Primary, Opportunistic and Potential count.</li>
       {% endif %}
       <li>Not listed: the organism is not in the pathogen sheet; does not count.</li>
       {% if classified | map(attribute="pathogen") | selectattr("high_consequence") | list %}

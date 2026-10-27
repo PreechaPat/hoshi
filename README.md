@@ -157,18 +157,22 @@ Run `uv run hoshi <command> --help` for the full flag list of any command.
   is derived from `specimen_type` in the metadata (e.g. "Synovial fluid" →
   `sterile_fluid`, "Stool" → `gut`). An unrecognised specimen type prints a
   warning and falls back to `unknown`.
-- Classification rules (`src/hoshi/lib/pathogen.py`). The report shows the
-  sheet class with the site context as a subclass:
-  1. Sterile site (`csf`, `sterile_fluid`): every listed organism is Primary.
-  2. Site is one of the organism's pathogenic sites: "Pathogenic at <site>";
+- Classification rules (`src/hoshi/lib/pathogen.py`, which also records the
+  design decisions). The report shows `Class (site context)`, with the site
+  context underlined:
+  1. Sterile site (`blood`, `csf`, `sterile_fluid`): every listed organism is
+     Primary; the subclass keeps its original class.
+  2. No site (`unknown`): the class decides, subclass "Site not specified";
+     primary, opportunistic and potential count.
+  3. Site is one of the organism's pathogenic sites: "Pathogenic at <site>";
      counts as a pathogen.
-  3. Site is one of its commensal sites: "Commensal at <site>"; does not count.
-  4. Otherwise, or with an `unknown` site: the class decides; primary,
-     opportunistic and potential count.
+  4. Site is one of its commensal sites: "Commensal at <site>"; does not count.
+  5. Otherwise: "Not listed for <site>"; the class decides as in rule 2.
 
   Organisms not in the sheet are "Not listed" and do not count. The result is
-  PATHOGEN DETECTED if any reported organism counts, ORGANISM DETECTED if
+  PATHOGEN DETECTED if any organism in the table counts, ORGANISM DETECTED if
   organisms were found but none count, and NOT DETECTED if none were found.
+  The result is derived from the same `--top` rows the table shows.
   ★ marks high-consequence pathogens.
 - `--classifier NAME` / `--reference-db NAME` — classifier and reference
   database that produced the input, shown under Analytical Evidence. Meant for

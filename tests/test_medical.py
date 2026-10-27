@@ -173,17 +173,18 @@ def test_render_from_report_produces_html_with_report_values():
 
 
 def test_render_shows_class_subclass_and_key():
-    blood = SAMPLE_TYPES["blood"]
-    clinical = dict(_CLINICAL, sample_site=blood.label, sample_site_sterile=False)
+    gut = SAMPLE_TYPES["gut"]
+    clinical = dict(_CLINICAL, sample_site=gut.label, sample_site_sterile=False)
     report = build_medical_report(
         _make_experiment(),
         clinical=clinical,
-        pathogens=PathogenDB.from_csv(DEFAULT_PATHOGEN_SHEET).classify_all(blood),
+        pathogens=PathogenDB.from_csv(DEFAULT_PATHOGEN_SHEET).classify_all(gut),
     )
     html = generate_medical_report_from_report(report, report_date="31 Aug 2026")
 
     assert "<th>Classification</th>" in html
-    assert "Classification site</span><span class=\"field-value\">Blood" in html
-    # E. coli: commensal class, listed pathogenic in blood.
-    assert "Commensal" in html and "Pathogenic at Blood" in html
+    assert "Classification site</span><span class=\"field-value\">Stool / gut" in html
+    # Rendered as "Class (subclass)" with the subclass underlined.
+    assert "Commensal <span class=\"subclass\">(<u>Commensal at Stool / gut</u>)</span>" in html
+    assert "Opportunistic <span class=\"subclass\">(<u>Pathogenic at Stool / gut</u>)</span>" in html
     assert "Commensal at site: the organism is normal flora" in html

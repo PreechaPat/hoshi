@@ -449,7 +449,7 @@ def build_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentPar
         help=(
             "Sample site used for pathogen classification. Overrides the site "
             "derived from 'specimen_type' in the metadata JSON. A sterile site "
-            "(csf, sterile_fluid) reports every listed organism as primary. "
+            "(blood, csf, sterile_fluid) reports every listed organism as primary. "
             "Default: derived from specimen_type, else unknown (the sheet's "
             "general class is used without site context)."
         ),

@@ -89,11 +89,19 @@ def test_sterile_site_reports_every_listed_organism_as_primary(db):
     assert "listed as commensal" in call.subclass
 
 
+def test_blood_is_sterile(db):
+    assert SAMPLE_TYPES["blood"].sterile
+    # Skin flora in blood is primary too (accepted trade-off), original class kept in the subclass.
+    call = db.classify("1747", SAMPLE_TYPES["blood"])
+    assert call.category == "primary"
+    assert call.subclass == "Sterile site; listed as commensal"
+
+
 def test_pathogenic_site_keeps_class_and_counts(db):
-    call = db.classify("817", SAMPLE_TYPES["blood"])
-    assert call.category == "commensal"
+    call = db.classify("1496", SAMPLE_TYPES["gut"])
+    assert call.category == "opportunistic"
     assert call.site_context == SITE_PATHOGENIC
-    assert call.subclass == "Pathogenic at Blood"
+    assert call.subclass == "Pathogenic at Stool / gut"
     assert call.counts_as_pathogen
 
 
@@ -111,8 +119,9 @@ def test_pathogenic_site_wins_over_commensal_site(db):
 
 
 def test_site_not_listed_falls_back_to_class(db):
-    opportunistic = db.classify("1496", SAMPLE_TYPES["blood"])
+    opportunistic = db.classify("1496", SAMPLE_TYPES["urine"])
     assert opportunistic.site_context == SITE_NOT_LISTED
+    assert opportunistic.subclass == "Not listed for Urine"
     assert opportunistic.counts_as_pathogen
 
     commensal = db.classify("1747", SAMPLE_TYPES["urine"])
@@ -123,7 +132,8 @@ def test_site_not_listed_falls_back_to_class(db):
 def test_unknown_site_uses_class_without_context(db):
     assert db.classify("1496").site_context == SITE_UNKNOWN
     assert db.classify("1496").counts_as_pathogen
-    assert db.classify("1496").subclass == ""
+    assert db.classify("1496").subclass == "Site not specified"
+    assert db.classify("817").subclass == "Site not specified; commensal at gut, stool"
     assert not db.classify("817").counts_as_pathogen
 
 

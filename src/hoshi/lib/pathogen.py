@@ -9,25 +9,44 @@ where each is known to be pathogenic or commensal. Classification is one-way:
     db.classify("817", sample_type)               # -> PathogenCall
     determine_conclusion([...calls...])           # -> "pathogen_detected" | ...
 
-Rules (first match wins), for an organism listed in the sheet:
+Rules (first match wins), for an organism listed in the sheet. The report shows
+them as ``Class (subclass)``: the class is the sheet's general classification,
+the subclass is the site-specific context.
 
-1. Sterile sample site (CSF, synovial/pleural/peritoneal/... fluid): every listed
-   organism is reported as **primary**.
-2. Sample site is one of the organism's ``pathogenic_sites``: keep the sheet
-   class, subclass "pathogenic at <site>"; counts as a pathogen.
-3. Sample site is one of its ``commensal_sites``: keep the sheet class, subclass
-   "commensal at <site>"; does not count as a pathogen.
-4. Otherwise (site not listed, or no sample site given): keep the sheet class;
-   counts as a pathogen when the class is primary/opportunistic/potential.
+1. Sterile sample site (blood, CSF, synovial/pleural/peritoneal/... fluid):
+   every listed organism is reported as **primary** — "Primary (Sterile site;
+   listed as commensal)".
+2. No sample site given: keep the sheet class — "(Site not specified)"; counts
+   as a pathogen when the class is primary/opportunistic/potential.
+3. Sample site is one of the organism's ``pathogenic_sites``: keep the sheet
+   class — "(Pathogenic at <site>)"; counts as a pathogen.
+4. Sample site is one of its ``commensal_sites``: keep the sheet class —
+   "(Commensal at <site>)"; does not count as a pathogen.
+5. Otherwise: keep the sheet class — "(Not listed for <site>)"; counts as a
+   pathogen when the class is primary/opportunistic/potential.
 
-Organisms that are not in the sheet are "not listed" and never count as a
+Organisms that are not in the sheet are "Not listed" and never count as a
 pathogen. The report conclusion is ``pathogen_detected`` when any reported
 organism counts as a pathogen, ``organism_detected`` when organisms were found
 but none count, and ``not_detected`` when nothing was found.
 
-Unlike TaxTriage, a pathogenic-site match does not overwrite the sheet class
-(only a sterile site does), and a single site vocabulary is used for both the
-sample and the sheet, so sample aliases never drift from sheet tokens.
+Design decisions (agreed with the lab; change them here, not in callers):
+
+- Site context is a subclass, not an override. TaxTriage turns any organism at
+  one of its pathogenic sites into "primary"; we keep the curated class and
+  show the site context beside it, so a reader sees both facts.
+- Sterile sites (incl. blood) override everything to primary. Any organism in
+  a sterile specimen is clinically significant. Trade-off: skin contaminants
+  in blood (e.g. Cutibacterium, S. epidermidis) are reported as primary too;
+  the subclass keeps their original class visible.
+- Organisms missing from the sheet do not count as pathogens. Previously any
+  unlisted organism made the result PATHOGEN DETECTED.
+- No sample site defaults to "unknown": the sheet class alone decides, and the
+  subclass says the site was not specified so the call is not read as
+  site-checked.
+- One site vocabulary (``SampleType.sheet_sites``) matches sample sites to the
+  sheet's raw site tokens. TaxTriage chains two normalizers that disagree
+  (e.g. sputum vs mucus), so we do not port them.
 """
 
 from __future__ import annotations
@@ -89,8 +108,9 @@ class SampleType:
 UNKNOWN_SAMPLE_TYPE = SampleType(name="unknown", label="Not specified")
 
 _SAMPLE_TYPE_LIST = (
+    # Sterile by lab decision (see module docstring); sheet_sites kept for reference.
     SampleType(
-        "blood", "Blood", frozenset({"blood"}),
+        "blood", "Blood", frozenset({"blood"}), sterile=True,
         aliases=("whole blood", "plasma", "serum", "blood culture"),
     ),
     SampleType(
@@ -216,6 +236,7 @@ class PathogenCall:
         return asdict(self)
 
 
+# Decision: organisms missing from the sheet never count as pathogens.
 NOT_LISTED_CALL = PathogenCall(
     category=NOT_LISTED,
     sheet_category="",
@@ -243,13 +264,21 @@ class PathogenRecord:
         site = sample_type.label
 
         if sample_type.sterile:
+            # Decision: sterile sites (incl. blood) override the class to primary.
             note = "" if sheet_class == "primary" or not sheet_class else f"; listed as {sheet_class}"
             return self._call("primary", SITE_STERILE, f"Sterile site{note}", True)
 
         if sample_type is UNKNOWN_SAMPLE_TYPE:
-            return self._call(sheet_class, SITE_UNKNOWN, "", sheet_class in PATHOGEN_CLASSES)
+            # Decision: no site -> sheet class decides; say so in the subclass.
+            # Commensals keep their normal-flora sites, as the old
+            # "commensal (gut, stool)" label did.
+            subclass = "Site not specified"
+            if sheet_class == "commensal" and self.commensal_sites:
+                subclass += f"; commensal at {', '.join(sorted(self.commensal_sites))}"
+            return self._call(sheet_class, SITE_UNKNOWN, subclass, sheet_class in PATHOGEN_CLASSES)
 
         if sample_type.sheet_sites & self.pathogenic_sites:
+            # Decision: site context is a subclass; the sheet class is never overwritten.
             return self._call(sheet_class, SITE_PATHOGENIC, f"Pathogenic at {site}", True)
 
         if sample_type.sheet_sites & self.commensal_sites:
@@ -324,7 +353,8 @@ def determine_conclusion(calls: Iterable[PathogenCall | dict[str, Any] | None]) 
     """Report-level result from the reported organisms' calls.
 
     One entry per reported organism; ``None`` (no sheet loaded) counts as an
-    organism that is not a pathogen.
+    organism that is not a pathogen. Callers pass the organisms shown in the
+    report table (``--top`` rows), so the result always matches the table.
 
     - No organisms                          -> ``"not_detected"``
     - Any organism counts as a pathogen     -> ``"pathogen_detected"``
