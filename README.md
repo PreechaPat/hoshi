@@ -154,7 +154,7 @@ Run `uv run hoshi <command> --help` for the full flag list of any command.
   database that produced the input, shown under Analytical Evidence. Meant for
   calling pipelines (envKRAFT passes e.g. `savont` and the database file name);
   they override `classifier` / `reference_db` from the metadata JSON.
-- `--top N` — number of top organisms to include (default: 5).
+- `--top N` — number of top organisms (rows) to include (default: 10).
 
 ## Architecture at a glance
 

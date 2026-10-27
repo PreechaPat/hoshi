@@ -223,6 +223,7 @@ def test_parser_accepts_classifier_and_reference_db():
     )
     assert args.classifier == "savont"
     assert args.reference_db == "db"
+    assert args.top == 10
 
 
 def test_e2e_report_date_falls_back_when_absent(tmp_path):

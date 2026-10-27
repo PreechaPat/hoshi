@@ -34,6 +34,9 @@ _REPORT_TEMPLATE = "medical/medical_report.html.j2"
 
 _SUPPORTED_INPUT_FORMATS = ("savont", "emu")
 
+# Rows in the organism table when --top is not given.
+DEFAULT_TOP = 10
+
 # Clinical fields sourced from the metadata JSON. Missing ones are passed to the
 # template as ``None``; the template owns all presentation defaults (``N/A`` for
 # identifying fields, a blank signature line for ``authorized_by``).
@@ -425,8 +428,8 @@ def build_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentPar
     parser.add_argument(
         "--top",
         type=int,
-        default=5,
-        help="Number of top organisms to include (default: 5).",
+        default=DEFAULT_TOP,
+        help=f"Number of top organisms (rows) to include (default: {DEFAULT_TOP}).",
     )
     parser.add_argument(
         "-o",
