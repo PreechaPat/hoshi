@@ -457,8 +457,9 @@ def build_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentPar
     parser.add_argument(
         "--result",
         help=(
-            "Text shown after 'Bacterial DNA:' in the result box, e.g. "
-            "'INSUFFICIENT READS'. Replaces the default label for the "
+            "Result label in the result box (after 'Bacterial DNA:', which is "
+            "omitted for test_failed), e.g. 'INSUFFICIENT READS'. Replaces the "
+            "default label for the "
             "conclusion (its colour still follows the conclusion). Overrides "
             "'result' in the metadata JSON."
         ),

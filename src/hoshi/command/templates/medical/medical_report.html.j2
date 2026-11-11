@@ -250,8 +250,9 @@
 
   {# Bacterial DNA result box #}
   <div class="result-block">
-    {# Label is the conclusion's default unless the caller passed --result. #}
-    <p><strong>Bacterial DNA:</strong>
+    {# Label is the conclusion's default unless the caller passed --result.
+       A failed test says nothing about bacterial DNA, so it has no prefix. #}
+    <p>{% if conclusion != "test_failed" %}<strong>Bacterial DNA:</strong>{% endif %}
     {% if conclusion == "pathogen_detected" %}
       <span class="conclusion status-danger">{{ result or "PATHOGEN DETECTED" }}</span>
     {% elif conclusion == "organism_detected" %}
