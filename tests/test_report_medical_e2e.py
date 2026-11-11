@@ -366,8 +366,8 @@ def test_e2e_conclusion_flag_marks_failed_sample(tmp_path):
 
     assert exit_code == 0
     html = out.read_text(encoding="utf-8")
-    assert "TEST FAILED (NOT REPORTABLE)" in html
-    assert "Insufficient reads after quality filtering" in html
+    assert "INSUFFICIENT READS" in html
+    assert "too few reads passed quality filtering" in html
     assert "Reads after quality/length filter" in html
     assert "NOT DETECTED" not in html
     assert "FAIL" in html

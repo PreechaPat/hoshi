@@ -259,11 +259,11 @@
       <span class="conclusion status-ok">NOT DETECTED</span>
     {% elif conclusion == "test_failed" %}
       {# Set by the calling pipeline when the sample did not complete analysis. #}
-      <span class="conclusion status-danger">TEST FAILED (NOT REPORTABLE)</span>
+      <span class="conclusion status-danger">INSUFFICIENT READS</span>
     {% endif %}
     </p>
     {% if conclusion == "test_failed" %}
-    <p>Insufficient reads after quality filtering. Re-test is recommended.</p>
+    <p>Not reportable: too few reads passed quality filtering. Re-test is recommended.</p>
     {% endif %}
   </div>
 
