@@ -31,6 +31,7 @@ def _args(input_path: str, output: Path, **overrides) -> argparse.Namespace:
         classifier=None,
         reference_db=None,
         conclusion=None,
+        result=None,
         sample_type=None,
     )
     defaults.update(overrides)
@@ -371,6 +372,24 @@ def test_e2e_conclusion_flag_marks_failed_sample(tmp_path):
     assert "Reads after quality/length filter" in html
     assert "NOT DETECTED" not in html
     assert "FAIL" in html
+
+
+def test_e2e_result_flag_replaces_result_label(tmp_path):
+    out = tmp_path / "failed.html"
+    exit_code = report_medical.run(
+        _args(
+            "test_data/savont_output/test_ind/savont-out-negative01",
+            out,
+            input_format="savont",
+            conclusion="test_failed",
+            result="LOW READ COUNT",
+        )
+    )
+
+    assert exit_code == 0
+    html = out.read_text(encoding="utf-8")
+    assert '<span class="conclusion status-danger">LOW READ COUNT</span>' in html
+    assert "INSUFFICIENT READS" not in html
 
 
 def test_e2e_conclusion_flag_overrides_auto_derived(tmp_path):

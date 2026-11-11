@@ -250,16 +250,17 @@
 
   {# Bacterial DNA result box #}
   <div class="result-block">
+    {# Label is the conclusion's default unless the caller passed --result. #}
     <p><strong>Bacterial DNA:</strong>
     {% if conclusion == "pathogen_detected" %}
-      <span class="conclusion status-danger">PATHOGEN DETECTED</span>
+      <span class="conclusion status-danger">{{ result or "PATHOGEN DETECTED" }}</span>
     {% elif conclusion == "organism_detected" %}
-      <span class="conclusion status-warn">ORGANISM DETECTED</span>
+      <span class="conclusion status-warn">{{ result or "ORGANISM DETECTED" }}</span>
     {% elif conclusion == "not_detected" %}
-      <span class="conclusion status-ok">NOT DETECTED</span>
+      <span class="conclusion status-ok">{{ result or "NOT DETECTED" }}</span>
     {% elif conclusion == "test_failed" %}
       {# Set by the calling pipeline when the sample did not complete analysis. #}
-      <span class="conclusion status-danger">INSUFFICIENT READS</span>
+      <span class="conclusion status-danger">{{ result or "INSUFFICIENT READS" }}</span>
     {% endif %}
     </p>
     {% if conclusion == "test_failed" %}

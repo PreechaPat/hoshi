@@ -78,6 +78,7 @@ _CLINICAL_KEYS = (
     # Report-level result / method
     "status",
     "conclusion",
+    "result",
     "classifier",
     "reference_db",
     "method",
@@ -134,6 +135,7 @@ def generate_medical_report(data: dict, report_date: str | None = None) -> str:
         reason_for_testing=data.get("reason_for_testing"),
         test_performed=data.get("test_performed"),
         conclusion=conclusion,
+        result=data.get("result"),
         organisms=data.get("organisms", []),
         qc_items=qc_items,
         classifier=data.get("classifier"),
@@ -275,12 +277,12 @@ def _build_clinical(meta: dict, args: argparse.Namespace) -> dict:
     renders ``"N/A"`` for absent identifying fields and a blank signature line
     (``____``) for an absent ``authorized_by``.
 
-    ``--classifier`` / ``--reference-db`` / ``--conclusion`` let a calling
-    pipeline stamp what it actually ran and the sample's outcome; when given
-    they take precedence over the same fields in the metadata JSON.
+    ``--classifier`` / ``--reference-db`` / ``--conclusion`` / ``--result`` let a
+    calling pipeline stamp what it actually ran and the sample's outcome; when
+    given they take precedence over the same fields in the metadata JSON.
     """
     clinical = {key: meta.get(key) for key in _CLINICAL_KEYS}
-    for key in ("classifier", "reference_db", "conclusion"):
+    for key in ("classifier", "reference_db", "conclusion", "result"):
         value = getattr(args, key, None)
         if value:
             clinical[key] = value
@@ -450,6 +452,15 @@ def build_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentPar
             "Report-level result. Overrides 'conclusion' in the metadata JSON; "
             "auto-derived from the organisms when neither is set. Use "
             "'test_failed' for a sample that did not complete analysis."
+        ),
+    )
+    parser.add_argument(
+        "--result",
+        help=(
+            "Text shown after 'Bacterial DNA:' in the result box, e.g. "
+            "'INSUFFICIENT READS'. Replaces the default label for the "
+            "conclusion (its colour still follows the conclusion). Overrides "
+            "'result' in the metadata JSON."
         ),
     )
     parser.add_argument(
