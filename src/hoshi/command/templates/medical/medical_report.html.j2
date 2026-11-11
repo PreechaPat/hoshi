@@ -262,11 +262,13 @@
       <span class="conclusion status-danger">TEST FAILED (NOT REPORTABLE)</span>
     {% endif %}
     </p>
+    {% if conclusion == "test_failed" %}
+    <p>Insufficient reads after quality filtering. Re-test is recommended.</p>
+    {% endif %}
   </div>
 
-  {# Species table #}
+  {# Species table (none for a failed test; the reason is in the result box) #}
   {% if conclusion == "test_failed" %}
-  <p>The sample did not complete analysis, so no result can be reported. Re-test is recommended.</p>
   {% elif organisms %}
   {% set classified = organisms | selectattr("pathogen") | list %}
   <table class="species-table">
@@ -344,7 +346,7 @@
   <table>
     <tr><th style="width:170px">Target</th><td>Full-length bacterial 16S rRNA gene (V1-V9)</td></tr>
     {% if conclusion == "test_failed" %}
-    <tr><th style="width:170px">Result classification</th><td>Not reportable (analysis did not complete)</td></tr>
+    <tr><th style="width:170px">Result classification</th><td>Not reportable (insufficient reads)</td></tr>
     {% elif organisms %}
     <tr><th style="width:170px">Reporting criteria</th><td>Met laboratory-validated detection and background thresholds</td></tr>
     {% else %}

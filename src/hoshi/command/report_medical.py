@@ -108,7 +108,7 @@ def generate_medical_report(data: dict, report_date: str | None = None) -> str:
     conclusion = data.get("conclusion", "not_detected")
     qc_items = data.get("qc_items")
     if qc_items is None and conclusion == "test_failed":
-        qc_items = [{"name": "Sample analysis", "status": "fail"}]
+        qc_items = [{"name": "Reads after quality/length filter", "status": "fail"}]
     elif qc_items is None:
         qc_items = [
             {"name": "Read quality", "status": "pass"},
