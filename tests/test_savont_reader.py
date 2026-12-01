@@ -53,6 +53,33 @@ def test_feature_sequence_identity_is_per_asv_identity():
         assert value == pytest.approx(float(expected[asv]))
 
 
+# ─── representative ASV sequences ────────────────────────────────────
+
+
+def test_asv_sequences_cover_every_asv_in_the_feature_table():
+    r = SavontReader(SAVONT_SAMPLE_DIR)
+    seqs = r.asv_sequences
+    assert set(seqs.index) == set(r.feature_table.index)
+    assert all(isinstance(s, str) and s and set(s) <= set("ACGTN") for s in seqs)
+
+
+def test_asv_sequences_match_fasta_record():
+    """Each ASV id maps to its own sequence string, header annotations stripped."""
+    r = SavontReader(SAVONT_SAMPLE_DIR)
+    lines = r.final_asvs_path.read_text().splitlines()
+    asv_id = lines[0][1:].split()[0]
+    assert r.asv_sequences[asv_id] == lines[1]
+
+
+def test_asv_sequences_empty_for_sample_with_no_asvs():
+    r = SavontReader("test_data/savont_output/test_ind/savont-out-negative01")
+    assert r.asv_sequences.empty
+
+
+def test_asv_sequences_missing_fasta_raises(tmp_path):
+    with pytest.raises(ValueError, match="ASV sequences not found"):
+        SavontReader(tmp_path).asv_sequences
+
 
 # ─── sub-threshold hits, unaligned ASVs, parity with `savont export` ──
 

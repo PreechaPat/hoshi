@@ -12,7 +12,7 @@ Savont folder layout (fixed for every sample)
 Initial (denoise/cluster) run::
 
     feature-table.tsv    # ASV read counts            (used)
-    final_asvs.fasta     # representative ASV sequences (not yet used)
+    final_asvs.fasta     # representative ASV sequences (read, not yet used)
     final_clusters.tsv   # cluster membership           (not yet used)
 
 Classify run adds::
@@ -190,6 +190,34 @@ class SavontReader:
             required_columns=["asv_header", "tax_id", "species"],
             sep="\t",
         )
+
+    @cached_property
+    def asv_sequences(self) -> pd.Series:
+        """Representative sequence per ASV from ``final_asvs.fasta``, as strings.
+
+        Indexed by ASV id (the first word of each FASTA header, matching
+        ``#OTU ID`` / ``asv_header``). Wrapped sequence lines are joined. Read on
+        first access and kept for future reports; no report uses it yet.
+        """
+        path = self.final_asvs_path
+        if not path.is_file():
+            raise ValueError(f"ASV sequences not found: {path}")
+
+        sequences: dict[str, str] = {}
+        asv_id: str | None = None
+        chunks: list[str] = []
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line.startswith(">"):
+                if asv_id is not None:
+                    sequences[asv_id] = "".join(chunks)
+                asv_id, chunks = line[1:].split(maxsplit=1)[0], []
+            elif line:
+                chunks.append(line)
+        if asv_id is not None:
+            sequences[asv_id] = "".join(chunks)
+
+        return pd.Series(sequences, dtype="string", name="sequence").rename_axis("asv_header")
 
     # ─── Derived: per-ASV depth ──────────────────────────────────────
 
