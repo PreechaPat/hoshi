@@ -375,6 +375,39 @@ def test_e2e_conclusion_flag_marks_failed_sample(tmp_path):
     assert "FAIL" in html
 
 
+def test_e2e_failed_sample_without_input_renders_test_failed(tmp_path):
+    # A sample that failed before classification has no classifier output.
+    out = tmp_path / "failed.html"
+    metadata = _write_metadata(
+        tmp_path, {"qc_items": [{"name": "Reads after 03_chopper: 0", "status": "fail"}]}
+    )
+    exit_code = report_medical.run(
+        _args(None, out, input_format="savont", conclusion="test_failed", metadata=str(metadata))
+    )
+
+    assert exit_code == 0
+    html = out.read_text(encoding="utf-8")
+    assert "INSUFFICIENT READS" in html
+    assert "Reads after 03_chopper: 0" in html
+    assert "NOT DETECTED" not in html
+
+
+def test_e2e_missing_input_without_test_failed_returns_error(tmp_path, capsys):
+    out = tmp_path / "report.html"
+    exit_code = report_medical.run(_args(None, out, conclusion="not_detected"))
+
+    assert exit_code == 1
+    assert not out.exists()
+    assert "--conclusion test_failed" in capsys.readouterr().err
+
+
+def test_parser_accepts_missing_input():
+    parser = argparse.ArgumentParser()
+    report_medical.build_parser(parser.add_subparsers())
+    args = parser.parse_args(["report-medical", "--conclusion", "test_failed"])
+    assert args.input is None
+
+
 def test_e2e_result_flag_replaces_result_label(tmp_path):
     out = tmp_path / "failed.html"
     exit_code = report_medical.run(

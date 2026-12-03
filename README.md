@@ -173,6 +173,11 @@ Run `uv run hoshi <command> --help` for the full flag list of any command.
   PATHOGEN DETECTED if any organism in the table counts, ORGANISM DETECTED if
   organisms were found but none count, and NOT DETECTED if none were found.
   The result is derived from the same `--top` rows the table shows.
+- `--conclusion test_failed` — for a sample that did not complete analysis.
+  The classifier input may then be left out (a pipeline sample that failed
+  before classification has none); the report shows the failed result
+  (label INSUFFICIENT READS, change it with `--result`) and the QC rows from
+  `--metadata`.
   ★ marks high-consequence pathogens.
 - `--classifier NAME` / `--reference-db NAME` — classifier and reference
   database that produced the input, shown under Analytical Evidence. Meant for

@@ -23,6 +23,7 @@ import textwrap
 from datetime import datetime
 from pathlib import Path
 
+import pandas as pd
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from hoshi.lib.experiment import SummarizedExperiment
@@ -190,6 +191,23 @@ def _load_experiment(input_format: str, input_path: Path) -> SummarizedExperimen
     )
 
 
+# Row-data columns a classifier reader produces, so an empty experiment renders
+# through the same organism table code as a real one.
+_EMPTY_TAXONOMY_COLUMNS = (
+    "tax_id", "species", "genus", "family", "order", "class", "phylum", "superkingdom",
+)
+
+
+def _empty_experiment() -> SummarizedExperiment:
+    """A single-sample experiment with no organisms, for a sample without classifier output."""
+    features = pd.Index([], name="feature_id")
+    assay = pd.DataFrame(index=features, columns=["sample"], dtype=float)
+    return SummarizedExperiment(
+        assays={"abundance": assay, "counts": assay.copy()},
+        row_data=pd.DataFrame(index=features, columns=list(_EMPTY_TAXONOMY_COLUMNS)),
+    )
+
+
 # Top-level objects in the metadata JSON whose keys are flattened up to the
 # clinical envelope. ``report_metadata`` carries the report/patient/specimen/
 # provider fields (incl. authorized_by); ``method`` carries reference_db /
@@ -315,13 +333,26 @@ def _default_pdf_path(html_path: Path, pdf_arg: str | None) -> Path:
 
 def run(args: argparse.Namespace) -> int:
     # Classifier output + optional metadata JSON -> Report -> HTML.
-    input_path = Path(args.input)
-    if not input_path.exists():
+    # A sample with no classifier output (it failed earlier in the pipeline) can
+    # only be reported as test_failed, so the input may be left out for that.
+    if args.input is None and args.conclusion != "test_failed":
+        print(
+            "Error: no classifier input given. Pass the classifier output, or "
+            "--conclusion test_failed for a sample that has none.",
+            file=sys.stderr,
+        )
+        return 1
+    input_path = Path(args.input) if args.input is not None else None
+    if input_path is not None and not input_path.exists():
         print(f"Error: input not found: {input_path}", file=sys.stderr)
         return 1
 
     try:
-        experiment = _load_experiment(args.input_format, input_path)
+        experiment = (
+            _load_experiment(args.input_format, input_path)
+            if input_path is not None
+            else _empty_experiment()
+        )
         meta = _load_metadata(Path(args.metadata) if args.metadata else None)
     except (ValueError, KeyError, FileNotFoundError, json.JSONDecodeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -406,10 +437,12 @@ def build_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentPar
     )
     parser.add_argument(
         "input",
+        nargs="?",
         help=(
             "Classifier output path. For --input-format emu: an EMU "
             "*_rel-abundance.tsv file. For --input-format savont: a Savont output "
-            "directory."
+            "directory. May be omitted with --conclusion test_failed, for a "
+            "sample that has no classifier output."
         ),
     )
     parser.add_argument(
