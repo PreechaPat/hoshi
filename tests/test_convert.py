@@ -43,8 +43,8 @@ def test_convert_savont_to_table_writes_file(tmp_path):
     df = pd.read_csv(out, sep="\t")
     # Savont supplies per-OTU alignment identity, so sequence_identity is emitted.
     assert list(df.columns) == _COUNT_TABLE_COLUMNS
-    # Savont sample has 300 reads total; tax_id + counts are restored.
-    assert df["estimated_count"].sum() == 300
+    # Savont sample has 1538 reads total; tax_id + counts are restored.
+    assert df["estimated_count"].sum() == 1538
     assert all(str(int(t)).isdigit() for t in df["tax_id"])
     # Sequence identity is a percentage in 0–100 for every species row.
     assert df["sequence_identity"].notna().all()
@@ -53,7 +53,7 @@ def test_convert_savont_to_table_writes_file(tmp_path):
 
 # ─── Empty input (no reads/ASVs, e.g. a negative control) ────────────
 
-SAVONT_EMPTY_DIR = "test_data/savont_output/test_ind/savont-out-negative01"
+SAVONT_EMPTY_DIR = "test_data/savont_output/test_ind/savont-out-empty"
 EMU_EMPTY = "test_data/emu_output/empty/empty_rel-abundance.tsv"
 
 

@@ -8,9 +8,9 @@ so the sample name must be supplied explicitly via ``sample_names``.
 Each Savont sample directory contains, after the initial (denoise/cluster)
 run::
 
-    feature-table.tsv    # ASV read counts            (used here)
-    final_asvs.fasta     # representative ASV sequences
-    final_clusters.tsv   # cluster membership
+    feature-table.tsv      # ASV read counts            (used here)
+    final_asvs.fasta       # representative ASV sequences
+    final_assignments.tsv  # per-read ASV assignment
 
 and, after the classify run, additional taxonomy outputs including::
 
@@ -52,14 +52,15 @@ def read_savont_abundance_into_summarizedexperiment(
     run:
       - ``feature-table.tsv``   (ASV read counts — used here)
       - ``final_asvs.fasta``    (representative ASV sequences)
-      - ``final_clusters.tsv``  (cluster membership)
-    and, after the classify run, additional taxonomy outputs including:
+      - ``final_assignments.tsv`` (per-read ASV assignment)
+    and, after the classify run (skipped when no ASVs were found), additional
+    taxonomy outputs including:
       - ``asv_mappings.tsv``    (per-ASV taxonomy assignments — used here)
       - ``genus_abundance.tsv``  (relative abundance at the genus level)
       - ``species_abundance.tsv`` (relative abundance at the species level)
 
     Only ``feature-table.tsv`` and ``asv_mappings.tsv`` are consumed today. The
-    other outputs (``final_asvs.fasta``, ``final_clusters.tsv``, and any further
+    other outputs (``final_asvs.fasta``, ``final_assignments.tsv``, and any further
     classify-stage files) are intentionally noted here because we will need them
     later for more detailed reports.
 

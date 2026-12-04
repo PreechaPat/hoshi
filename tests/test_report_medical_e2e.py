@@ -343,7 +343,7 @@ def test_e2e_pdf_written_via_flag_and_custom_path(tmp_path):
 
 def test_e2e_empty_input_renders_not_detected(tmp_path):
     cases = (
-        ("savont", "test_data/savont_output/test_ind/savont-out-negative01"),
+        ("savont", "test_data/savont_output/test_ind/savont-out-empty"),
         ("emu", "test_data/emu_output/empty/empty_rel-abundance.tsv"),
     )
     for fmt, path in cases:
@@ -358,7 +358,7 @@ def test_e2e_conclusion_flag_marks_failed_sample(tmp_path):
     out = tmp_path / "failed.html"
     exit_code = report_medical.run(
         _args(
-            "test_data/savont_output/test_ind/savont-out-negative01",
+            "test_data/savont_output/test_ind/savont-out-empty",
             out,
             input_format="savont",
             conclusion="test_failed",
@@ -412,7 +412,7 @@ def test_e2e_result_flag_replaces_result_label(tmp_path):
     out = tmp_path / "failed.html"
     exit_code = report_medical.run(
         _args(
-            "test_data/savont_output/test_ind/savont-out-negative01",
+            "test_data/savont_output/test_ind/savont-out-empty",
             out,
             input_format="savont",
             conclusion="test_failed",

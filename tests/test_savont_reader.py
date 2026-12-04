@@ -5,6 +5,8 @@ from hoshi.lib.experiment import META_TAX_IDS
 from hoshi.lib.savont_reader import UNMAPPED_TAX_ID, SavontReader
 
 SAVONT_SAMPLE_DIR = "test_data/savont_output/test_ind/savont-out-sample01"
+# A run where Savont found no ASVs (classify step skipped).
+SAVONT_EMPTY_DIR = "test_data/savont_output/test_ind/savont-out-empty"
 
 
 # ─── construction ────────────────────────────────────────────────────
@@ -72,8 +74,21 @@ def test_asv_sequences_match_fasta_record():
 
 
 def test_asv_sequences_empty_for_sample_with_no_asvs():
-    r = SavontReader("test_data/savont_output/test_ind/savont-out-negative01")
+    r = SavontReader(SAVONT_EMPTY_DIR)
     assert r.asv_sequences.empty
+
+
+def test_sample_with_no_asvs_reads_without_asv_mappings():
+    """Savont skips classify when it finds no ASVs, so there is no asv_mappings.tsv."""
+    r = SavontReader(SAVONT_EMPTY_DIR)
+    assert not r.asv_mappings_path.exists()
+    assert r.per_feature_abundance().empty
+
+
+def test_missing_asv_mappings_raises_when_sample_has_asvs(tmp_path):
+    (tmp_path / "feature-table.tsv").write_text("#OTU ID\ts1\nfinal_asv_0_depth_5\t5\n")
+    with pytest.raises(ValueError, match="ASV mapping not found"):
+        SavontReader(tmp_path).per_feature_abundance()
 
 
 def test_asv_sequences_missing_fasta_raises(tmp_path):
@@ -85,7 +100,7 @@ def test_asv_sequences_missing_fasta_raises(tmp_path):
 
 SOIL_DIR = "test_data/savont_output/test_ind/savont-out-soil"
 # Produced by `savont export --input-dirs savont-out-soil --output-dir savont-out-soil-export`
-# (savont 0.8.0). Export resolves each ASV to the first asv_mappings.tsv row and
+# (savont 0.9.0). Export resolves each ASV to the first asv_mappings.tsv row and
 # counts reads per lineage string.
 SOIL_EXPORT_TAXON_COUNTS = (
     "test_data/savont_output/test_ind/savont-out-soil-export/merged_taxon_counts.tsv"
@@ -118,25 +133,29 @@ def test_unclassified_species_tax_id_is_tagged_with_unk_suffix():
         assert df.loc[asv, "tax_id"] == expected, asv
 
     tagged = df["tax_id"].str.contains("_UNK", na=False)
-    assert (df.loc["final_consensus_0_depth_878", "tax_id"]) == "674703_UNK000"
+    assert df.loc["final_asv_1_depth_1310", "tax_id"] == "261299_UNK000"
     assert df.loc[tagged, "tax_id"].str.endswith("_UNK001").any()  # genus also unresolved
     assert not df.loc[~tagged & df["tax_id"].ne("unmapped"), "species"].str.startswith(
         "UNCLASSIFIED"
     ).any()
 
 
-def test_unaligned_asvs_are_kept_as_unmapped():
+def test_unaligned_asvs_are_kept_as_unmapped(tmp_path):
     """ASVs with no alignment are absent from asv_mappings.tsv; they must still
     count toward the total (as savont does), flagged with the meta tax_id."""
-    r = SavontReader(SOIL_DIR)
-    df = r.per_feature_abundance().set_index("feature_id")
-    feature_table = pd.read_csv(r.feature_table_path, sep="\t", index_col=0)
+    (tmp_path / "feature-table.tsv").write_text(
+        "#OTU ID\ts1\nfinal_asv_0_depth_30\t30\nfinal_asv_1_depth_10\t10\n"
+    )
+    (tmp_path / "asv_mappings.tsv").write_text(
+        "asv_header\talignment_identity\ttax_id\tspecies\n"
+        "final_asv_0_depth_30\t100.00\t1496\tClostridioides difficile\n"
+    )
+    df = SavontReader(tmp_path).per_feature_abundance().set_index("feature_id")
 
-    assert set(df.index) == set(feature_table.index)
     assert UNMAPPED_TAX_ID in META_TAX_IDS  # so species_view never lists it
-    assert df.loc["final_consensus_242_depth_14", "tax_id"] == "unmapped"
-    assert df.loc["final_consensus_242_depth_14", "estimated counts"] == 14
-    assert df["estimated counts"].sum() == feature_table.to_numpy().sum()
+    assert df.loc["final_asv_1_depth_10", "tax_id"] == "unmapped"
+    assert df.loc["final_asv_1_depth_10", "estimated counts"] == 10
+    assert df.loc["final_asv_0_depth_30", "abundance"] == pytest.approx(30 / 40)
 
 
 def test_count_table_matches_savont_export_per_lineage():
@@ -152,8 +171,9 @@ def test_count_table_matches_savont_export_per_lineage():
     export = pd.read_csv(SOIL_EXPORT_TAXON_COUNTS, sep="\t", dtype={"taxon": str})
     export_counts = export.set_index("taxon").iloc[:, 0]
     total = export_counts.sum()
-    # Unaligned reads are counted in the total but not listed as an organism.
-    export_counts = export_counts.drop("Unclassified")
+    # Unaligned reads are counted in the total but not listed as an organism
+    # (this run has none, so export writes no "Unclassified" row).
+    export_counts = export_counts.drop("Unclassified", errors="ignore")
 
     pd.testing.assert_series_equal(
         ours.sort_index(), export_counts.sort_index(), check_names=False

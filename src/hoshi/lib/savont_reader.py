@@ -11,11 +11,12 @@ Savont folder layout (fixed for every sample)
 ---------------------------------------------
 Initial (denoise/cluster) run::
 
-    feature-table.tsv    # ASV read counts            (used)
-    final_asvs.fasta     # representative ASV sequences (read, not yet used)
-    final_clusters.tsv   # cluster membership           (not yet used)
+    feature-table.tsv      # ASV read counts                (used)
+    final_asvs.fasta       # representative ASV sequences   (read, not yet used)
+    final_assignments.tsv  # per-read ASV assignment        (not yet used)
 
-Classify run adds::
+Classify run adds (skipped when no ASVs were found, so a negative control may
+have only the files above)::
 
     asv_mappings.tsv        # per-ASV taxonomy assignments   (used)
     genus_abundance.tsv     # relative abundance, genus level (not yet used)
@@ -55,7 +56,6 @@ from hoshi.lib.experiment import (
 _FEATURE_TABLE = "feature-table.tsv"
 _ASV_MAPPINGS = "asv_mappings.tsv"
 _FINAL_ASVS = "final_asvs.fasta"
-_FINAL_CLUSTERS = "final_clusters.tsv"
 _GENUS_ABUNDANCE = "genus_abundance.tsv"
 _SPECIES_ABUNDANCE = "species_abundance.tsv"
 
@@ -151,10 +151,6 @@ class SavontReader:
         return self.directory / _FINAL_ASVS
 
     @property
-    def final_clusters_path(self) -> Path:
-        return self.directory / _FINAL_CLUSTERS
-
-    @property
     def genus_abundance_path(self) -> Path:
         return self.directory / _GENUS_ABUNDANCE
 
@@ -244,8 +240,16 @@ class SavontReader:
         ``unmapped`` meta tax_id and no taxonomy, so their reads stay in the
         total. Carries ``depth`` and ``alignment_identity`` (NaN when absent).
         """
-        mapping_df = self.asv_mappings
         depths = self.asv_depths
+        if depths.empty:
+            # No ASVs (e.g. a negative control): Savont skips classify, so there is
+            # no asv_mappings.tsv. Return an empty table with the same columns so
+            # downstream outputs are empty rather than an error.
+            return pd.DataFrame(
+                columns=["asv_header", "depth", "alignment_identity", *_TAXONOMY_COLUMNS]
+            ).astype({"depth": int})
+
+        mapping_df = self.asv_mappings
         has_identity = "alignment_identity" in mapping_df.columns
 
         # First hit per ASV (mapping files can list several references per ASV).
@@ -270,13 +274,6 @@ class SavontReader:
                 row[col] = hit.get(col, pd.NA)
             row["tax_id"] = _tag_unresolved_tax_id(_clean_tax_id(hit.get("tax_id")), hit)
             rows.append(row)
-
-        if not rows:
-            # No ASVs (e.g. a negative control): an empty table with the same
-            # columns, so downstream outputs are empty rather than an error.
-            return pd.DataFrame(
-                columns=["asv_header", "depth", "alignment_identity", *_TAXONOMY_COLUMNS]
-            ).astype({"depth": int})
 
         return pd.DataFrame(rows)
 

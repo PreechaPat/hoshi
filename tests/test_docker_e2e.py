@@ -163,8 +163,8 @@ def test_convert_savont_table_content(savont_table):
     _, table = savont_table
     df = pd.read_csv(table, sep="\t")
     assert {"estimated_count", "sequence_identity", "tax_id", "species"} <= set(df.columns)
-    # The Savont sample has 300 reads; tax_id + counts are restored.
-    assert df["estimated_count"].sum() == 300
+    # The Savont sample has 1538 reads; tax_id + counts are restored.
+    assert df["estimated_count"].sum() == 1538
     assert df["tax_id"].notna().all()
     assert "Clostridioides difficile" in set(df["species"])
 
