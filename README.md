@@ -170,9 +170,10 @@ Run `uv run hoshi <command> --help` for the full flag list of any command.
   5. Otherwise: "Not listed for <site>"; the class decides as in rule 2.
 
   Organisms not in the sheet are "Not listed" and do not count. The result is
-  PATHOGEN DETECTED if any organism in the table counts, ORGANISM DETECTED if
+  PATHOGEN DETECTED if any detected organism counts, ORGANISM DETECTED if
   organisms were found but none count, and NOT DETECTED if none were found.
-  The result is derived from the same `--top` rows the table shows.
+  The result covers every detected organism, including those below the
+  `--top` rows the table shows.
 - `--conclusion test_failed` — for a sample that did not complete analysis.
   The classifier input may then be left out (a pipeline sample that failed
   before classification has none); the report shows the failed result
@@ -183,7 +184,8 @@ Run `uv run hoshi <command> --help` for the full flag list of any command.
   database that produced the input, shown under Analytical Evidence. Meant for
   calling pipelines (envKRAFT passes e.g. `savont` and the database file name);
   they override `classifier` / `reference_db` from the metadata JSON.
-- `--top N` — number of top organisms (rows) to include (default: 10).
+- `--top N` — number of top organisms (rows) to show (default: 10). It does
+  not change the result.
 
 ## Architecture at a glance
 

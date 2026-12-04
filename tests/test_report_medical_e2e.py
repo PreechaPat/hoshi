@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,14 @@ def _args(input_path: str, output: Path, **overrides) -> argparse.Namespace:
     )
     defaults.update(overrides)
     return argparse.Namespace(**defaults)
+
+
+def _result(html: str) -> str:
+    """The rendered result label. Matching the label itself matters: the
+    classification legend also contains the words "PATHOGEN DETECTED"."""
+    match = re.search(r'<span class="conclusion [^"]*">([^<]*)</span>', html)
+    assert match, "no result label in report"
+    return match.group(1)
 
 
 def _write_metadata(tmp_path: Path, data: dict) -> Path:
@@ -242,6 +251,34 @@ def test_e2e_top_limits_organisms(tmp_path):
     # Only 2 organism rows -> the 3rd-ranked species should be absent.
     assert "Clostridioides difficile" in html
     assert "Lactiplantibacillus plantarum" not in html
+
+
+def test_e2e_conclusion_counts_organisms_hidden_by_top(tmp_path):
+    # --top limits the rows shown, not the organisms the result is based on.
+    # A gut commensal outranks a gut pathogen; showing only the commensal must
+    # still report the pathogen.
+    emu = tmp_path / "s_rel-abundance.tsv"
+    emu.write_text(
+        "tax_id\tabundance\tspecies\tgenus\testimated counts\n"
+        "100\t0.9\tCommensalis major\tCommensalis\t90\n"
+        "200\t0.1\tPathogenus minor\tPathogenus\t10\n",
+        encoding="utf-8",
+    )
+    sheet = tmp_path / "sheet.csv"
+    sheet.write_text(
+        "name,taxid,general_classification,pathogenic_sites,commensal_sites\n"
+        "Commensalis major,100,commensal,,gut\n"
+        "Pathogenus minor,200,opportunistic,gut,\n",
+        encoding="utf-8",
+    )
+
+    for top in (1, 2):
+        out = tmp_path / f"top{top}.html"
+        args = _args(str(emu), out, top=top, sample_type="gut", pathogen_sheet=str(sheet))
+        assert report_medical.run(args) == 0
+        html = out.read_text(encoding="utf-8")
+        assert _result(html) == "PATHOGEN DETECTED", f"top={top}"
+        assert ("Pathogenus minor" in html) is (top == 2)
 
 
 # ─── error handling ──────────────────────────────────────────────────

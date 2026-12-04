@@ -383,8 +383,9 @@ def run(args: argparse.Namespace) -> int:
     )
 
     # Conclusion comes from --conclusion or the metadata JSON; auto-derive only
-    # when neither sets it.
-    data = report_to_medical_data(report, top=args.top)
+    # when neither sets it. It covers every organism: --top limits the rows
+    # shown, not what the result is based on.
+    data = report_to_medical_data(report)
     if clinical.get("conclusion") is None:
         report = report.with_metadata(
             conclusion=determine_conclusion(org["pathogen"] for org in data["organisms"])
@@ -524,7 +525,10 @@ def build_parser(subparsers: argparse._SubParsersAction) -> argparse.ArgumentPar
         "--top",
         type=int,
         default=DEFAULT_TOP,
-        help=f"Number of top organisms (rows) to include (default: {DEFAULT_TOP}).",
+        help=(
+            f"Number of top organisms (rows) to show (default: {DEFAULT_TOP}). "
+            "The result still covers every organism."
+        ),
     )
     parser.add_argument(
         "-o",
