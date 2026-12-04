@@ -1,0 +1,12 @@
+(2026-12-04 07:02:38.442) INFO [savont] COMMAND: /home/preecha/.pixi/envs/bio/bin/savont asv -s barcode_emp.fq.gz
+(2026-12-04 07:02:38.442) INFO [savont] VERSION: 0.9.0
+(2026-12-04 07:02:38.442) INFO [savont] SYSTEM NAME: Linux Mint
+(2026-12-04 07:02:38.442) INFO [savont] SYSTEM HOST NAME: preecha-siriraj
+(2026-12-04 07:02:38.443) INFO [savont] Created temp directory for intermediate files: savont-out/temp
+(2026-12-04 07:02:38.443) INFO [savont] === SAVONT STARTED: Generating ASVs ===
+(2026-12-04 07:02:38.443) INFO [savont] === STAGE 1: Processing k-mers and polymorphic markers ===
+(2026-12-04 07:02:38.445) INFO [savont::seq_parse] Finished with k-mer counting in 1.855594ms. Total SNPmers after bloom filter: 0
+(2026-12-04 07:02:38.446) INFO [savont::utils] Memory usage after second round of k-mer counting processing --- Memory usage: 0.01 GB
+(2026-12-04 07:02:38.446) INFO [savont::seq_parse] Removed 0 SNPmers with counts < 1 in both strands and <= 3 multiplicity.
+(2026-12-04 07:02:38.447) INFO [savont] Time elapsed in for counting k-mers is: 3.847225ms
+(2026-12-04 07:02:38.447) ERROR [savont::kmer_comp] No k-mers found. Exiting.

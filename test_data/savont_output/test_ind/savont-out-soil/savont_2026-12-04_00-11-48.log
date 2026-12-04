@@ -1,0 +1,97 @@
+(2026-12-04 00:11:48.992) INFO [savont] COMMAND: savont asv --single-strand -m 1100 -M 2000 -t 4 -o savont-out-PAW95033_pass_barcode17_93e41744_5184f180_0 PAW95033_pass_barcode17_93e41744_5184f180_0.chopper.fastq.gz
+(2026-12-04 00:11:48.992) INFO [savont] VERSION: 0.9.0
+(2026-12-04 00:11:48.992) INFO [savont] SYSTEM NAME: Debian GNU/Linux
+(2026-12-04 00:11:48.992) INFO [savont] SYSTEM HOST NAME: f2026902f04f
+(2026-12-04 00:11:48.992) INFO [savont] Created temp directory for intermediate files: savont-out-PAW95033_pass_barcode17_93e41744_5184f180_0/temp
+(2026-12-04 00:11:48.992) INFO [savont] === SAVONT STARTED: Generating ASVs ===
+(2026-12-04 00:11:48.992) INFO [savont] === STAGE 1: Processing k-mers and polymorphic markers ===
+(2026-12-04 00:11:50.300) INFO [savont::seq_parse] Reverse-complemented 0 / 77004 reads (0.00%) marked with a trailing 'rc' in the read name
+(2026-12-04 00:11:50.300) INFO [savont::seq_parse] No reads IDs carry the trailing 'rc' marker from cutadapt. This is fine if your reads have mixed orientation.
+(2026-12-04 00:11:50.308) INFO [savont::seq_parse] Finished with k-mer counting in 1.316249509s. Total SNPmers after bloom filter: 3117771
+(2026-12-04 00:11:50.310) INFO [savont::utils] Memory usage after second round of k-mer counting processing --- Memory usage: 0.12 GB
+(2026-12-04 00:11:50.323) INFO [savont::seq_parse] Removed 2676317 SNPmers with counts < 1 in both strands and <= 3 multiplicity.
+(2026-12-04 00:11:50.324) INFO [savont] Time elapsed in for counting k-mers is: 1.331697884s
+(2026-12-04 00:11:50.325) INFO [savont::kmer_comp] Finding snpmers...
+(2026-12-04 00:11:50.353) INFO [savont::kmer_comp] Number of snpmers: 17194. 
+(2026-12-04 00:11:50.353) INFO [savont] Time elapsed in for parsing snpmers is: 29.7175ms
+(2026-12-04 00:11:50.354) INFO [savont::utils] STAGE 1 DONE: Obtained SNPmers --- Memory usage: 0.06 GB
+(2026-12-04 00:11:50.354) INFO [savont] Using blockmers: false
+(2026-12-04 00:11:50.354) INFO [savont] Getting reads...
+(2026-12-04 00:11:51.036) INFO [savont::kmer_comp] Number of reads removed due to length filtering: 0.
+(2026-12-04 00:11:51.784) INFO [savont::kmer_comp] Number of valid reads  - 77004. Number of reads below quality threshold - 19999.
+(2026-12-04 00:11:51.802) INFO [savont::kmer_comp] Mean SNPmer density: 4.77%
+(2026-12-04 00:11:51.803) INFO [savont::kmer_comp] Mean Blockmer density: 0.00%
+(2026-12-04 00:11:51.814) INFO [savont] Total reads: 57005, Reads without SNPmers: 0 (0.00%)
+(2026-12-04 00:11:51.817) INFO [savont::utils] STAGE 1.5 DONE: Loaded twin reads --- Memory usage: 0.29 GB
+(2026-12-04 00:11:51.817) INFO [savont] === STAGE 2: Clustering reads by k-mers ===
+(2026-12-04 00:11:51.817) INFO [savont::asv_cluster] Starting greedy k-mer based clustering...
+(2026-12-04 00:11:51.891) INFO [savont::asv_cluster] Processed 10000 / 57005 reads. Current representatives: 1322
+(2026-12-04 00:11:51.967) INFO [savont::asv_cluster] Processed 20000 / 57005 reads. Current representatives: 2160
+(2026-12-04 00:11:52.062) INFO [savont::asv_cluster] Processed 30000 / 57005 reads. Current representatives: 2920
+(2026-12-04 00:11:52.150) INFO [savont::asv_cluster] Processed 40000 / 57005 reads. Current representatives: 3626
+(2026-12-04 00:11:52.247) INFO [savont::asv_cluster] Processed 50000 / 57005 reads. Current representatives: 4384
+(2026-12-04 00:11:52.307) INFO [savont::asv_cluster] Greedy clustering complete. 4897 cluster representatives found
+(2026-12-04 00:11:52.310) INFO [savont::asv_cluster] K-mer clustering complete. 528 clusters found. Largest cluster: 11897 reads
+(2026-12-04 00:11:52.310) INFO [savont::asv_cluster] Wrote k-mer clusters to savont-out-PAW95033_pass_barcode17_93e41744_5184f180_0/temp/kmer_clusters_stage2.tsv
+(2026-12-04 00:11:52.316) INFO [savont::utils] STAGE 2 DONE: Clustered reads by k-mers --- Memory usage: 0.32 GB
+(2026-12-04 00:11:52.316) INFO [savont] === STAGE 3: Secondary clustering of reads by polymorphic markers ===
+(2026-12-04 00:11:52.316) INFO [savont::asv_cluster] Starting greedy SNPmer-based clustering within k-mer clusters...
+(2026-12-04 00:11:52.319) INFO [savont::asv_cluster] Processed 300 / 528 k-mer clusters for SNPmer clustering
+(2026-12-04 00:11:52.323) INFO [savont::asv_cluster] Processed 400 / 528 k-mer clusters for SNPmer clustering
+(2026-12-04 00:11:52.325) INFO [savont::asv_cluster] Processed 200 / 528 k-mer clusters for SNPmer clustering
+(2026-12-04 00:11:52.327) INFO [savont::asv_cluster] Processed 100 / 528 k-mer clusters for SNPmer clustering
+(2026-12-04 00:11:52.327) INFO [savont::asv_cluster] Processed 500 / 528 k-mer clusters for SNPmer clustering
+(2026-12-04 00:11:52.355) INFO [savont::asv_cluster] Processed 10000 / 11897 reads for SNPmer clustering in k-mer cluster 0 with 57 reps
+(2026-12-04 00:11:52.382) INFO [savont::asv_cluster] Wrote SNPmer clusters to savont-out-PAW95033_pass_barcode17_93e41744_5184f180_0/temp/snpmer_clusters_before_reclust2.5.tsv
+(2026-12-04 00:11:52.382) INFO [savont::asv_cluster] Starting iterative reclustering using consensus representatives...
+(2026-12-04 00:11:52.382) INFO [savont::asv_cluster] Starting with 528 k-mer groups containing 551 total SNPmer clusters
+(2026-12-04 00:11:52.398) INFO [savont::asv_cluster] Iteration 1: 17 total merges, 3267 total reassignments across 283 k-mer groups
+(2026-12-04 00:11:52.411) INFO [savont::asv_cluster] Iteration 2: 5 total merges, 582 total reassignments across 283 k-mer groups
+(2026-12-04 00:11:52.420) INFO [savont::asv_cluster] Iteration 3: 0 total merges, 227 total reassignments across 283 k-mer groups
+(2026-12-04 00:11:52.420) INFO [savont::asv_cluster] Convergence reached after 3 iterations
+(2026-12-04 00:11:52.420) INFO [savont::asv_cluster] Final result: 489 total clusters across 283 k-mer groups
+(2026-12-04 00:11:52.420) INFO [savont::asv_cluster] SNPmer clustering complete. 489 total SNPmer clusters from 528 k-mer clusters
+(2026-12-04 00:11:52.446) INFO [savont::utils] STAGE 3 DONE: Clustered reads by polymorphic markers --- Memory usage: 0.32 GB
+(2026-12-04 00:11:52.446) INFO [savont] === STAGE 4: Generating consensus sequences and analyzing pileupes ===
+(2026-12-04 00:11:52.446) INFO [savont::alignment] Generating consensus sequences from SNPmer clusters...
+(2026-12-04 00:11:56.218) INFO [savont::alignment] Wrote 489 consensus sequences to consensus_sequences.fasta
+(2026-12-04 00:11:56.218) INFO [savont] Generating pileups for 489 clusters in 1 batch(es)
+(2026-12-04 00:11:56.868) INFO [savont::alignment] Analyzing quality error rates from top 49 clusters
+(2026-12-04 00:11:58.802) INFO [savont::alignment] Low quality consensus sequences: [18, 52, 58, 62, 66, 68, 70, 77, 87, 90, 92, 99, 102, 103, 107, 109, 111, 113, 115, 117, 118, 129, 133, 135, 136, 138, 139, 140, 143, 144, 145, 146, 150, 152, 153, 159, 160, 163, 167, 170, 171, 173, 177, 181, 182, 183, 187, 189, 191, 192, 193, 194, 196, 201, 202, 207, 209, 211, 212, 214, 216, 217, 218, 219, 220, 224, 225, 229, 233, 234, 236, 237, 239, 243, 247, 248, 249, 253, 257, 258, 259, 261, 264, 269, 274, 275, 276, 277, 278, 281, 282, 284, 285, 286, 288, 290, 291, 294, 295, 296, 298, 302, 303, 306, 308, 309, 310, 314, 315, 316, 319, 321, 322, 323, 324, 325, 327, 334, 335, 342, 343, 344, 346, 347, 349, 354, 355, 356, 357, 358, 359, 360, 362, 363, 365, 366, 367, 369, 374, 375, 376, 377, 378, 380, 382, 383, 384, 386, 388, 389, 390, 391, 394, 395, 397, 399, 400, 401, 403, 404, 407, 408, 409, 411, 412, 413, 414, 416, 420, 424, 425, 430, 431, 435, 436, 438, 439, 440, 441, 443, 445, 447, 448, 449, 451, 452, 454, 455, 456, 457, 458, 459, 460, 461, 462, 466, 467, 468, 469, 470, 471, 472, 474, 478, 479, 481, 482, 483, 484, 485, 486, 487, 488]
+(2026-12-04 00:11:58.806) INFO [savont::alignment] Wrote low quality cluster information to low_quality_clusters.tsv
+(2026-12-04 00:11:58.822) INFO [savont::alignment] Wrote cluster information before filtering to clusters_after_quality_filter_stage4.tsv
+(2026-12-04 00:11:58.822) INFO [savont::alignment] Polishing complete
+(2026-12-04 00:11:58.827) INFO [savont::utils] STAGE 4 DONE: Analyzed pileups and estimated consensus qualities --- Memory usage: 0.52 GB
+(2026-12-04 00:11:58.828) INFO [savont] === STAGE 5: Merging similar consensus sequences ===
+(2026-12-04 00:11:58.828) INFO [savont::alignment] Removing duplicate consensus sequences based on k-mer similarity
+(2026-12-04 00:11:58.853) INFO [savont::alignment] Reduced consensus sequences from 276 to 276 after k-mer based deduplication
+(2026-12-04 00:11:58.854) INFO [savont::alignment] Wrote 276 polished consensus sequences to polished_consensuses.fasta
+(2026-12-04 00:11:58.863) INFO [savont::alignment] Merging 213 low quality consensuses into high quality consensuses
+(2026-12-04 00:11:58.943) INFO [savont::alignment] Merging similar consensus sequences based on alignment and depth criteria
+(2026-12-04 00:11:59.010) INFO [savont::alignment] Consensus merging complete: 276 -> 246 consensuses
+(2026-12-04 00:11:59.027) INFO [savont::alignment] Wrote 246 merged consensus sequences to merged_consensus_sequences.fasta
+(2026-12-04 00:11:59.036) INFO [savont::utils] STAGE 5 DONE: Merged similar consensus sequences --- Memory usage: 0.53 GB
+(2026-12-04 00:11:59.036) INFO [savont] === STAGE 6: Detecting and filtering chimeric consensus sequences ===
+(2026-12-04 00:11:59.036) INFO [savont::chimera] Starting chimera detection for 246 consensuses
+(2026-12-04 00:11:59.847) INFO [savont::chimera] Calculating similarities for 67 consensus pairs used by chimera checks (of 30135 total)
+(2026-12-04 00:11:59.855) INFO [savont::chimera] Filtered 0 chimeric consensuses with mean chimera score NaN and std NaN, 246 remaining
+(2026-12-04 00:11:59.861) INFO [savont::utils] STAGE 6 DONE: Filtered chimeric consensus sequences --- Memory usage: 0.52 GB
+(2026-12-04 00:11:59.861) INFO [savont] === Final consensus count after chimera filtering: 246 ===
+(2026-12-04 00:11:59.861) INFO [savont] === STAGE 7: Refining ASV depths with alignments and EM algorithm ===
+(2026-12-04 00:11:59.861) INFO [savont::alignment] Refining ASV depths using EM algorithm with k-mer based read mapping
+(2026-12-04 00:11:59.873) INFO [savont::alignment] Loaded 246 ASVs as TwinReads for k-mer comparison
+(2026-12-04 00:11:59.874) INFO [savont::alignment] Built SNPmer index with 5512 unique splitmers
+(2026-12-04 00:11:59.876) INFO [savont::alignment] Mapping 57005 reads to 246 ASVs using k-mer comparison
+(2026-12-04 00:12:03.372) INFO [savont::alignment] Filtered 11913 reads with ratio > 0.005
+(2026-12-04 00:12:03.372) INFO [savont::alignment] Total assigned reads: 45092
+(2026-12-04 00:12:03.372) INFO [savont::alignment] Total percentage assigned: 79.10%
+(2026-12-04 00:12:03.372) INFO [savont::alignment] Number of unique equivalence classes: 309
+(2026-12-04 00:12:03.372) INFO [savont::alignment] Running EM algorithm with convergence threshold: 2.217688e-7
+(2026-12-04 00:12:03.372) INFO [savont::alignment] EM converged after 7 iterations (max change: 1.136853e-7)
+(2026-12-04 00:12:03.372) INFO [savont::alignment] Updating ASV depths based on EM abundances
+(2026-12-04 00:12:03.372) INFO [savont::alignment] EM refinement complete: 246 ASVs remaining
+(2026-12-04 00:12:03.379) INFO [savont::utils] STAGE 7 DONE: Refined ASV depths with EM algorithm --- Memory usage: 0.52 GB
+(2026-12-04 00:12:03.379) INFO [savont] Final consensus count after EM refinement: 246
+(2026-12-04 00:12:03.380) INFO [savont] Wrote 246 final consensus sequences to final_asvs.fasta
+(2026-12-04 00:12:03.381) INFO [savont] Wrote feature-table.tsv (QIIME2-compatible)
+(2026-12-04 00:12:03.437) INFO [savont] === SAVONT COMPLETED SUCCESSFULLY in 14 SECONDS ===

@@ -1,6 +1,8 @@
 abundance	genus	family	order	class	phylum	clade	superkingdom
-0.41333333333333333	Clostridioides	Peptostreptococcaceae	Clostridiales	Clostridia	Firmicutes	Terrabacteria group	Bacteria
-0.21666666666666667	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria
-0.14666666666666667	Lactiplantibacillus	Lactobacillaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria
-0.11333333333333333	Bacteroides	Bacteroidaceae	Bacteroidales	Bacteroidia	Bacteroidetes	FCB group	Bacteria
-0.11	Phocaeicola		Bacteroidales	Bacteroidia	Bacteroidetes	FCB group	Bacteria
+0.4044213263979194	Clostridioides	Peptostreptococcaceae	Peptostreptococcales	Clostridia	Bacillota		Bacteria
+0.1859557867360208	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Bacillota		Bacteria
+0.14629388816644995	Lactiplantibacillus	Lactobacillaceae	Lactobacillales	Bacilli	Bacillota		Bacteria
+0.13328998699609884	Bacteroides	Bacteroidaceae	Bacteroidales	Bacteroidia	Bacteroidota	FCB group	Bacteria
+0.06762028608582575	Phocaeicola	Bacteroidaceae	Bacteroidales	Bacteroidia	Bacteroidota	FCB group	Bacteria
+0.033810143042912875	Bifidobacterium	Bifidobacteriaceae	Bifidobacteriales	Actinomycetes	Actinomycetota		Bacteria
+0.02860858257477243	Yersinia	Yersiniaceae	Enterobacterales	Gammaproteobacteria	Pseudomonadota		Bacteria

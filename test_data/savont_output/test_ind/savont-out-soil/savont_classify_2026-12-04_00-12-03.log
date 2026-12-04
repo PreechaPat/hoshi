@@ -1,0 +1,22 @@
+(2026-12-04 00:12:03.806) INFO [savont] COMMAND: savont classify -i savont-out-PAW95033_pass_barcode17_93e41744_5184f180_0 -d emu-2026 -t 4
+(2026-12-04 00:12:03.806) INFO [savont] VERSION: 0.9.0
+(2026-12-04 00:12:03.806) INFO [savont] Starting classification...
+(2026-12-04 00:12:03.806) INFO [savont::databases] Detected database type 'emu-1' for emu-2026
+(2026-12-04 00:12:03.806) INFO [savont::taxonomy] Loading taxonomy from emu-2026/taxonomy.tsv
+(2026-12-04 00:12:03.829) INFO [savont::taxonomy] Loaded 27686 taxonomy entries
+(2026-12-04 00:12:03.829) INFO [savont::classify] Loading consensus sequences from savont-out-PAW95033_pass_barcode17_93e41744_5184f180_0/final_asvs.fasta
+(2026-12-04 00:12:03.830) INFO [savont::classify] Loaded 246 consensus sequences
+(2026-12-04 00:12:03.830) INFO [savont::classify] Building minimap2 index from database FASTA: emu-2026/species_taxid.fasta
+(2026-12-04 00:12:03.830) INFO [savont::classify] Loading pre-built minimap2 index: emu-2026/species_taxid.fasta.mmi
+(2026-12-04 00:12:03.980) INFO [savont::classify] Aligning 246 consensus sequences to database
+(2026-12-04 00:12:10.792) INFO [savont::classify] Collected 332 total mappings from 246 ASVs
+(2026-12-04 00:12:10.792) INFO [savont::classify] Found 193 unique taxonomic IDs
+(2026-12-04 00:12:10.792) INFO [savont::classify] Running EM algorithm to distribute abundances
+(2026-12-04 00:12:10.792) INFO [savont::classify] Starting EM algorithm with 193 taxa and 332 mappings
+(2026-12-04 00:12:10.793) INFO [savont::classify] EM converged after 39 iterations (max change: 1.998956e-6)
+(2026-12-04 00:12:10.795) INFO [savont::classify] Wrote species abundance table to savont-out-PAW95033_pass_barcode17_93e41744_5184f180_0/species_abundance.tsv
+(2026-12-04 00:12:10.797) INFO [savont::classify] Wrote genus abundance table to savont-out-PAW95033_pass_barcode17_93e41744_5184f180_0/genus_abundance.tsv
+(2026-12-04 00:12:10.805) INFO [savont::classify] Wrote ASV mappings table to savont-out-PAW95033_pass_barcode17_93e41744_5184f180_0/asv_mappings.tsv
+(2026-12-04 00:12:10.805) INFO [savont::classify] Classification complete! Classified 246/246 ASVs
+(2026-12-04 00:12:10.805) INFO [savont::classify] Classified 24/246 ASVs at species level
+(2026-12-04 00:12:10.805) INFO [savont::classify] Classified 115/246 ASVs at genus level

@@ -1,27 +1,22 @@
 asv_header	depth	alignment_identity	number_mismatches	tax_id	species	genus	family	order	class	phylum	clade	superkingdom	reference
-final_consensus_0_depth_71	71	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Clostridiales	Clostridia	Firmicutes	Terrabacteria group	Bacteria	1496:emu_db:32631
-final_consensus_0_depth_71	71	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Clostridiales	Clostridia	Firmicutes	Terrabacteria group	Bacteria	1496:emu_db:32608
-final_consensus_0_depth_71	71	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Clostridiales	Clostridia	Firmicutes	Terrabacteria group	Bacteria	1496:emu_db:49065
-final_consensus_0_depth_71	71	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Clostridiales	Clostridia	Firmicutes	Terrabacteria group	Bacteria	1496:emu_db:10624
-final_consensus_0_depth_71	71	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Clostridiales	Clostridia	Firmicutes	Terrabacteria group	Bacteria	1496:emu_db:32610
-final_consensus_1_depth_53	53	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Clostridiales	Clostridia	Firmicutes	Terrabacteria group	Bacteria	1496:emu_db:32632
-final_consensus_1_depth_53	53	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Clostridiales	Clostridia	Firmicutes	Terrabacteria group	Bacteria	1496:emu_db:49069
-final_consensus_1_depth_53	53	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Clostridiales	Clostridia	Firmicutes	Terrabacteria group	Bacteria	1496:emu_db:32607
-final_consensus_2_depth_47	47	100.00	0	1351	Enterococcus faecalis	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1351:emu_db:29745
-final_consensus_2_depth_47	47	100.00	0	1351	Enterococcus faecalis	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1351:emu_db:49053
-final_consensus_2_depth_47	47	100.00	0	1351	Enterococcus faecalis	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1351:emu_db:29744
-final_consensus_2_depth_47	47	100.00	0	1351	Enterococcus faecalis	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1351:emu_db:29735
-final_consensus_2_depth_47	47	100.00	0	1351	Enterococcus faecalis	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1351:emu_db:49052
-final_consensus_2_depth_47	47	100.00	0	1351	Enterococcus faecalis	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1351:emu_db:29734
-final_consensus_3_depth_44	44	100.00	0	1589	Lactobacillus pentosus	Lactobacillus	Lactobacillaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1589:emu_db:17515
-final_consensus_3_depth_44	44	100.00	0	1589	Lactobacillus pentosus	Lactobacillus	Lactobacillaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1589:emu_db:33367
-final_consensus_3_depth_44	44	100.00	0	1590	Lactiplantibacillus plantarum	Lactiplantibacillus	Lactobacillaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1590:emu_db:33368
-final_consensus_3_depth_44	44	100.00	0	1590	Lactiplantibacillus plantarum	Lactiplantibacillus	Lactobacillaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1590:emu_db:33385
-final_consensus_4_depth_34	34	100.00	0	817	Bacteroides fragilis	Bacteroides	Bacteroidaceae	Bacteroidales	Bacteroidia	Bacteroidetes	FCB group	Bacteria	817:emu_db:10803
-final_consensus_4_depth_34	34	100.00	0	817	Bacteroides fragilis	Bacteroides	Bacteroidaceae	Bacteroidales	Bacteroidia	Bacteroidetes	FCB group	Bacteria	817:emu_db:28039
-final_consensus_4_depth_34	34	100.00	0	817	Bacteroides fragilis	Bacteroides	Bacteroidaceae	Bacteroidales	Bacteroidia	Bacteroidetes	FCB group	Bacteria	817:emu_db:28077
-final_consensus_4_depth_34	34	100.00	0	817	Bacteroides fragilis	Bacteroides	Bacteroidaceae	Bacteroidales	Bacteroidia	Bacteroidetes	FCB group	Bacteria	817:emu_db:2101
-final_consensus_5_depth_33	33	100.00	0	821	Phocaeicola vulgatus	Phocaeicola		Bacteroidales	Bacteroidia	Bacteroidetes	FCB group	Bacteria	821:emu_db:28087
-final_consensus_5_depth_33	33	100.00	0	821	Phocaeicola vulgatus	Phocaeicola		Bacteroidales	Bacteroidia	Bacteroidetes	FCB group	Bacteria	821:emu_db:20251
-final_consensus_6_depth_18	18	100.00	0	1351	Enterococcus faecalis	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1351:emu_db:29733
-final_consensus_6_depth_18	18	100.00	0	1351	Enterococcus faecalis	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Firmicutes	Terrabacteria group	Bacteria	1351:emu_db:29771
+final_asv_0_depth_365	365	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Peptostreptococcales	Clostridia	Bacillota		Bacteria	1496:emu_db_mar2026:9546
+final_asv_0_depth_365	365	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Peptostreptococcales	Clostridia	Bacillota		Bacteria	1496:emu_db_mar2026:90592
+final_asv_0_depth_365	365	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Peptostreptococcales	Clostridia	Bacillota		Bacteria	1496:emu_db_mar2026:17727
+final_asv_0_depth_365	365	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Peptostreptococcales	Clostridia	Bacillota		Bacteria	1496:emu_db_mar2026:231
+final_asv_0_depth_365	365	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Peptostreptococcales	Clostridia	Bacillota		Bacteria	1496:emu_db_mar2026:60000
+final_asv_0_depth_365	365	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Peptostreptococcales	Clostridia	Bacillota		Bacteria	1496:emu_db_mar2026:40126
+final_asv_1_depth_257	257	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Peptostreptococcales	Clostridia	Bacillota		Bacteria	1496:emu_db_mar2026:5327
+final_asv_1_depth_257	257	100.00	0	1496	Clostridioides difficile	Clostridioides	Peptostreptococcaceae	Peptostreptococcales	Clostridia	Bacillota		Bacteria	1496:emu_db_mar2026:63898
+final_asv_1_depth_257	257	100.00	0	2770788	Clostridioides sp. ES-W-0016-02	Clostridioides	Peptostreptococcaceae	Peptostreptococcales	Clostridia	Bacillota		Bacteria	2770788:emu_db_mar2026:5328
+final_asv_2_depth_225	225	100.00	0	1590	Lactiplantibacillus plantarum	Lactiplantibacillus	Lactobacillaceae	Lactobacillales	Bacilli	Bacillota		Bacteria	1590:emu_db_mar2026:41183
+final_asv_3_depth_214	214	100.00	0	1351	Enterococcus faecalis	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Bacillota		Bacteria	1351:emu_db_mar2026:1339
+final_asv_3_depth_214	214	100.00	0	2920934	Enterococcus sp. LX10	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Bacillota		Bacteria	2920934:emu_db_mar2026:1340
+final_asv_4_depth_205	205	100.00	0	817	Bacteroides fragilis	Bacteroides	Bacteroidaceae	Bacteroidales	Bacteroidia	Bacteroidota	FCB group	Bacteria	817:emu_db_mar2026:10840
+final_asv_4_depth_205	205	100.00	0	817	Bacteroides fragilis	Bacteroides	Bacteroidaceae	Bacteroidales	Bacteroidia	Bacteroidota	FCB group	Bacteria	817:emu_db_mar2026:56060
+final_asv_4_depth_205	205	100.00	0	817	Bacteroides fragilis	Bacteroides	Bacteroidaceae	Bacteroidales	Bacteroidia	Bacteroidota	FCB group	Bacteria	817:emu_db_mar2026:10361
+final_asv_5_depth_104	104	100.00	0	821	Phocaeicola vulgatus	Phocaeicola	Bacteroidaceae	Bacteroidales	Bacteroidia	Bacteroidota	FCB group	Bacteria	821:emu_db_mar2026:31670
+final_asv_6_depth_72	72	100.00	0	1351	Enterococcus faecalis	Enterococcus	Enterococcaceae	Lactobacillales	Bacilli	Bacillota		Bacteria	1351:emu_db_mar2026:8144
+final_asv_7_depth_52	52	100.00	0	1680	Bifidobacterium adolescentis	Bifidobacterium	Bifidobacteriaceae	Bifidobacteriales	Actinomycetes	Actinomycetota		Bacteria	1680:emu_db_mar2026:11214
+final_asv_8_depth_44	44	100.00	0	630	Yersinia enterocolitica	Yersinia	Yersiniaceae	Enterobacterales	Gammaproteobacteria	Pseudomonadota		Bacteria	630:emu_db_mar2026:3336
+final_asv_8_depth_44	44	100.00	0	630	Yersinia enterocolitica	Yersinia	Yersiniaceae	Enterobacterales	Gammaproteobacteria	Pseudomonadota		Bacteria	630:emu_db_mar2026:32007
+final_asv_8_depth_44	44	100.00	0	630	Yersinia enterocolitica	Yersinia	Yersiniaceae	Enterobacterales	Gammaproteobacteria	Pseudomonadota		Bacteria	630:emu_db_mar2026:77412

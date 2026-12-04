@@ -1,8 +1,10 @@
-#OTU ID	sample01.fastq
-final_consensus_0_depth_71	71
-final_consensus_1_depth_53	53
-final_consensus_2_depth_47	47
-final_consensus_3_depth_44	44
-final_consensus_4_depth_34	34
-final_consensus_5_depth_33	33
-final_consensus_6_depth_18	18
+#OTU ID	barcode11.chopper.fastq
+final_asv_0_depth_365	365
+final_asv_1_depth_257	257
+final_asv_2_depth_225	225
+final_asv_3_depth_214	214
+final_asv_4_depth_205	205
+final_asv_5_depth_104	104
+final_asv_6_depth_72	72
+final_asv_7_depth_52	52
+final_asv_8_depth_44	44
