@@ -163,16 +163,18 @@ def test_combine_experiments_multi_sample():
     ]
     se = combine_experiments(samples)
 
-    assert se.n_samples == 3
     assert list(se.sample_ids) == ["sample01", "sample02", "sample03"]
-    assert se.n_features >= 11  # union of all features across samples
+    # Ids are scoped per sample, so nothing merges: 11 + 7 + 13 features.
+    assert se.n_features == 31
+    assert se.row_data.loc["sample02:1311", "species"] == "Streptococcus agalactiae"
 
-    # Multi-sample: feature ids are scoped per sample (<sample>:<feature_id>).
-    assert any(str(fid).startswith("sample01:") for fid in se.feature_ids)
-
-    # Features missing from a sample should be filled with 0
-    abundance = se.assays["abundance"]
-    assert (abundance >= 0).all().all()
+    # A feature is filled with 0 in the samples it is absent from, and each
+    # sample keeps its own read total.
+    counts = se.assays["counts"]
+    assert counts.loc["sample01:1496"].to_dict() == {
+        "sample01": 791.0, "sample02": 0.0, "sample03": 0.0,
+    }
+    assert counts.sum().to_dict() == {"sample01": 2030.0, "sample02": 3528.0, "sample03": 570.0}
 
 
 def test_emu_into_summarizedexperiment_auto_derives_sample_names():

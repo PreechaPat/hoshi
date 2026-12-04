@@ -84,4 +84,4 @@ def test_convert_empty_input_to_kraken2_succeeds(tmp_path):
              path, "-o", str(out)]
         )
         assert code == 0
-        assert out.exists()
+        assert out.read_text() == "", fmt  # no reads -> empty report, as experiment_to_kraken2

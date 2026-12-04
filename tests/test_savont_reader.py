@@ -34,18 +34,15 @@ def test_per_feature_abundance_is_one_row_per_asv():
 # ─── per-feature sequence identity ───────────────────────────────────
 
 
-def test_feature_sequence_identity_is_per_asv_identity():
-    """Sequence identity must equal each ASV's alignment_identity (first hit per ASV)."""
-    r = SavontReader(SAVONT_SAMPLE_DIR)
-    conf = r.feature_sequence_identity()
-
-    mapping = pd.read_csv(r.asv_mappings_path, sep="\t")
-    first = mapping.drop_duplicates(subset=["asv_header"], keep="first").copy()
-    expected = dict(zip(first["asv_header"].astype(str), first["alignment_identity"]))
-
-    assert conf  # guards the loop below against passing vacuously
-    for asv, value in conf.items():
-        assert value == pytest.approx(float(expected[asv]))
+def test_feature_sequence_identity_is_first_hit_per_asv():
+    """Each ASV takes the alignment_identity of its first asv_mappings.tsv row.
+    Values read from savont-out-soil; ASV 225's later hits score 87.08, so a
+    max/min/mean rule would give a different number."""
+    conf = SavontReader(SOIL_DIR).feature_sequence_identity()
+    assert len(conf) == 246  # one entry per mapped ASV
+    assert conf["final_asv_225_depth_25"] == pytest.approx(87.10)
+    assert conf["final_asv_206_depth_34"] == pytest.approx(98.22)
+    assert conf["final_asv_238_depth_20"] == pytest.approx(66.36)
 
 
 # ─── representative ASV sequences ────────────────────────────────────
@@ -101,33 +98,18 @@ SOIL_EXPORT_TAXON_COUNTS = (
 _LINEAGE_ORDER = ["superkingdom", "phylum", "class", "order", "family", "genus", "species"]
 
 
-def _first_rows(reader: SavontReader) -> pd.DataFrame:
-    mapping = pd.read_csv(reader.asv_mappings_path, sep="\t", dtype=str, keep_default_na=False)
-    return mapping.drop_duplicates(subset=["asv_header"], keep="first").set_index("asv_header")
-
-
 def test_unclassified_species_tax_id_is_tagged_with_unk_suffix():
     """Below-threshold hits keep the nearest tax_id but are tagged so they never
     pass as that species; the suffix counts how many ranks above species are
     also unresolved (000 = only species)."""
-    r = SavontReader(SOIL_DIR)
-    df = r.per_feature_abundance().set_index("feature_id")
-    first = _first_rows(r)
+    df = SavontReader(SOIL_DIR).per_feature_abundance().set_index("feature_id")
 
-    for asv, hit in first.iterrows():
-        unresolved_above = sum(
-            hit[rank].startswith("UNCLASSIFIED")
-            for rank in ("genus", "family", "order", "class", "phylum", "superkingdom")
-        )
-        if hit["species"].startswith("UNCLASSIFIED"):
-            expected = f"{hit['tax_id']}_UNK{unresolved_above:03d}"
-        else:
-            expected = hit["tax_id"]
-        assert df.loc[asv, "tax_id"] == expected, asv
+    assert df.loc["final_asv_9_depth_466", "tax_id"] == "2082387"  # species resolved
+    assert df.loc["final_asv_1_depth_1310", "tax_id"] == "261299_UNK000"
+    assert df.loc["final_asv_0_depth_12329", "tax_id"] == "1008392_UNK001"  # + genus
+    assert df.loc["final_asv_31_depth_268", "tax_id"] == "29447_UNK002"  # + family
 
     tagged = df["tax_id"].str.contains("_UNK", na=False)
-    assert df.loc["final_asv_1_depth_1310", "tax_id"] == "261299_UNK000"
-    assert df.loc[tagged, "tax_id"].str.endswith("_UNK001").any()  # genus also unresolved
     assert not df.loc[~tagged & df["tax_id"].ne("unmapped"), "species"].str.startswith(
         "UNCLASSIFIED"
     ).any()
