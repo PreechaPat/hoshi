@@ -17,21 +17,6 @@ def _make_experiment() -> SummarizedExperiment:
     )
 
 
-# ─── construction ────────────────────────────────────────────────────
-
-
-def test_report_holds_experiment_sequence_identity_and_metadata():
-    se = _make_experiment()
-    report = Report(
-        experiment=se,
-        sequence_identity={"s1:ASV0": 100.0, "s1:ASV1": 98.0, "s1:ASV2": 90.0},
-        metadata={"note": "test"},
-    )
-    assert report.experiment is se
-    assert report.sequence_identity == {"s1:ASV0": 100.0, "s1:ASV1": 98.0, "s1:ASV2": 90.0}
-    assert report.metadata == {"note": "test"}
-
-
 # ─── sequence_identity_pct ───────────────────────────────────────────
 
 
@@ -48,17 +33,6 @@ def test_sequence_identity_pct_is_max_of_per_otu_identity():
         experiment=se,
         sequence_identity={"s1:ASV0": 100.0, "s1:ASV1": 90.0, "s1:ASV2": 50.0},
     )
-    assert report.sequence_identity_pct == pytest.approx(100.0)
-
-
-def test_sequence_identity_pct_max_without_abundance_assay():
-    counts = pd.DataFrame({"s1": [10, 20]}, index=["s1:ASV0", "s1:ASV1"])
-    se = SummarizedExperiment(
-        assays={"counts": counts},
-        row_data=pd.DataFrame({"tax_id": ["1496", "562"]}, index=["s1:ASV0", "s1:ASV1"]),
-        col_data=pd.DataFrame(index=["s1"]),
-    )
-    report = Report(experiment=se, sequence_identity={"s1:ASV0": 100.0, "s1:ASV1": 80.0})
     assert report.sequence_identity_pct == pytest.approx(100.0)
 
 

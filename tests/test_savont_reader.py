@@ -34,14 +34,6 @@ def test_per_feature_abundance_is_one_row_per_asv():
 # ─── per-feature sequence identity ───────────────────────────────────
 
 
-def test_feature_sequence_identity_keyed_by_asv_in_percent_range():
-    r = SavontReader(SAVONT_SAMPLE_DIR)
-    conf = r.feature_sequence_identity()
-    assert conf  # non-empty for this sample
-    assert all(isinstance(k, str) for k in conf)
-    assert all(0.0 <= v <= 100.0 for v in conf.values())
-
-
 def test_feature_sequence_identity_is_per_asv_identity():
     """Sequence identity must equal each ASV's alignment_identity (first hit per ASV)."""
     r = SavontReader(SAVONT_SAMPLE_DIR)
@@ -51,6 +43,7 @@ def test_feature_sequence_identity_is_per_asv_identity():
     first = mapping.drop_duplicates(subset=["asv_header"], keep="first").copy()
     expected = dict(zip(first["asv_header"].astype(str), first["alignment_identity"]))
 
+    assert conf  # guards the loop below against passing vacuously
     for asv, value in conf.items():
         assert value == pytest.approx(float(expected[asv]))
 

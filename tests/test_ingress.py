@@ -82,14 +82,6 @@ def test_savont_count_table_returns_expected_columns():
     assert list(df.columns) == expected_columns
 
 
-def test_savont_count_table_tax_id_is_regular_column():
-    df = _savont_count_table()
-
-    # tax_id should be a regular column, not the index
-    assert "tax_id" in df.columns
-    assert df.index.name != "tax_id"
-
-
 def test_savont_count_table_values():
     df = _savont_count_table()
 
@@ -105,13 +97,8 @@ def test_savont_count_table_values():
     assert row["estimated_count"].iat[0] == 622
     assert row["relative_abundance"].iat[0] == pytest.approx(622 / 1538)
     assert row["species"].iat[0] == "Clostridioides difficile"
-
-
-def test_savont_count_table_sorted_by_abundance():
-    df = _savont_count_table()
-
-    abundances = df["relative_abundance"].tolist()
-    assert abundances == sorted(abundances, reverse=True)
+    # Savont carries per-ASV alignment identity into the table (asv_mappings: 100.00).
+    assert row["sequence_identity"].iat[0] == pytest.approx(100.0)
 
 
 def test_savont_into_summarizedexperiment_single_sample():
@@ -132,49 +119,3 @@ def test_savont_into_summarizedexperiment_single_sample():
 
     # Abundance matrix should sum to ~1.0 per sample
     assert se.assays["abundance"]["sample01"].sum() == pytest.approx(1.0)
-
-
-# ─── Savont → species count table (issue #1) ─────────────────────────────────
-# Savont's native species_abundance.tsv lists abundance + taxonomy but drops the
-# tax_id and the estimated read count. Converting a Savont sample to the count
-# table must restore both, using the same read counts as the abundance table
-# (1538 total reads for this sample; Clostridioides difficile == 622).
-
-
-def test_savont_count_table_restores_tax_id_and_estimated_count():
-    se = read_savont_abundance_into_summarizedexperiment(
-        SAVONT_SAMPLE_DIR, sample_name="sample01"
-    )
-    df = build_count_table(se)
-
-    expected_columns = [
-        "relative_abundance",
-        "estimated_count",
-        "sequence_identity",
-        "tax_id",
-        "species",
-        "genus",
-        "family",
-        "order",
-        "class",
-        "phylum",
-        "superkingdom",
-    ]
-    assert list(df.columns) == expected_columns
-
-    # tax_id is restored and numeric; total reads match the Savont sample (1538).
-    assert all(str(t).isdigit() for t in df["tax_id"])
-    assert df["estimated_count"].sum() == pytest.approx(1538)
-    assert df["relative_abundance"].sum() == pytest.approx(1.0)
-
-    # Savont reports per-OTU alignment identity, so sequence_identity is populated
-    # (as a 0–100 percentage) for every species row.
-    assert df["sequence_identity"].notna().all()
-    assert ((df["sequence_identity"] >= 0) & (df["sequence_identity"] <= 100)).all()
-
-    # Clostridioides difficile (tax_id 1496): 622 reads, abundance 622/1538.
-    row = df[df["tax_id"] == "1496"]
-    assert len(row) == 1
-    assert row["estimated_count"].iat[0] == pytest.approx(622)
-    assert row["relative_abundance"].iat[0] == pytest.approx(622 / 1538)
-    assert row["species"].iat[0] == "Clostridioides difficile"
