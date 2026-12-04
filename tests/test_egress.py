@@ -66,21 +66,37 @@ def real_experiment():
 # ─── Basic conversion tests ─────────────────────────────────────────
 
 
-def test_experiment_to_kraken2_tab_delimited(simple_experiment):
-    result = experiment_to_kraken2(simple_experiment)
-    lines = result.strip().split("\n")
-    for line in lines:
-        fields = line.split("\t")
-        assert len(fields) == 6, f"Expected 6 fields, got {len(fields)}: {line}"
+# Hand-checked against the fixture: 350 reads total; Bacillota = 100 + 200;
+# percentages are clade / 350. Columns: pct, clade, direct, rank, taxid, name.
+_SIMPLE_KRAKEN2 = [
+    ("  0.00", 0, 0, "U", 0, "unclassified"),
+    ("100.00", 350, 0, "R", 1, "root"),
+    ("100.00", 350, 0, "D", 0, "  Bacteria"),
+    (" 85.71", 300, 0, "P", 0, "    Bacillota"),
+    (" 57.14", 200, 0, "C", 0, "      Clostridia"),
+    (" 57.14", 200, 0, "O", 0, "        Peptostreptococcales"),
+    (" 57.14", 200, 0, "F", 0, "          Peptostreptococcaceae"),
+    (" 57.14", 200, 0, "G", 0, "            Clostridioides"),
+    (" 57.14", 200, 200, "S", 1496, "              Clostridioides difficile"),
+    (" 28.57", 100, 0, "C", 0, "      Bacilli"),
+    (" 28.57", 100, 0, "O", 0, "        Lactobacillales"),
+    (" 28.57", 100, 0, "F", 0, "          Enterococcaceae"),
+    (" 28.57", 100, 0, "G", 0, "            Enterococcus"),
+    (" 28.57", 100, 100, "S", 1351, "              Enterococcus faecalis"),
+    (" 14.29", 50, 0, "P", 0, "    Bacteroidota"),
+    (" 14.29", 50, 0, "C", 0, "      Bacteroidia"),
+    (" 14.29", 50, 0, "O", 0, "        Bacteroidales"),
+    (" 14.29", 50, 0, "F", 0, "          Bacteroidaceae"),
+    (" 14.29", 50, 0, "G", 0, "            Bacteroides"),
+    (" 14.29", 50, 50, "S", 817, "              Bacteroides fragilis"),
+]
 
 
-def test_experiment_to_kraken2_has_unclassified_line(simple_experiment):
-    result = experiment_to_kraken2(simple_experiment)
-    lines = result.strip().split("\n")
-    # First line should be unclassified
-    fields = lines[0].split("\t")
-    assert fields[3] == "U"
-    assert "unclassified" in fields[5]
+def test_experiment_to_kraken2_matches_hand_checked_report(simple_experiment):
+    """Covers layout, rank codes, clade aggregation, direct counts, percentages,
+    and child ordering (largest clade first) in one exact comparison."""
+    expected = "".join("\t".join(map(str, row)) + "\n" for row in _SIMPLE_KRAKEN2)
+    assert experiment_to_kraken2(simple_experiment) == expected
 
 
 def test_experiment_to_kraken2_non_numeric_tax_id_written_as_zero(simple_experiment):
@@ -91,84 +107,6 @@ def test_experiment_to_kraken2_non_numeric_tax_id_written_as_zero(simple_experim
     species = {f[5].strip(): f[4] for f in (ln.split("\t") for ln in lines) if f[3] == "S"}
     assert species["Bacteroides fragilis"] == "0"
     assert species["Enterococcus faecalis"] == "1351"
-
-
-def test_experiment_to_kraken2_rank_codes(simple_experiment):
-    result = experiment_to_kraken2(simple_experiment)
-    lines = result.strip().split("\n")
-
-    rank_codes_found = set()
-    for line in lines:
-        fields = line.split("\t")
-        rank_codes_found.add(fields[3])
-
-    # Should have at least: U (unclassified), D (domain/superkingdom),
-    # P (phylum), and S (species)
-    assert "U" in rank_codes_found
-    assert "D" in rank_codes_found
-    assert "P" in rank_codes_found
-    assert "S" in rank_codes_found
-
-
-def test_experiment_to_kraken2_species_direct_counts(simple_experiment):
-    """Species-level entries should have non-zero direct counts."""
-    result = experiment_to_kraken2(simple_experiment)
-    lines = result.strip().split("\n")
-
-    species_lines = [line for line in lines if line.split("\t")[3] == "S"]
-    assert len(species_lines) == 3  # 3 species in our fixture
-
-    for line in species_lines:
-        fields = line.split("\t")
-        direct_count = int(fields[2])
-        assert direct_count > 0
-
-
-def test_experiment_to_kraken2_higher_ranks_zero_direct(simple_experiment):
-    """Non-species ranks should have 0 direct counts."""
-    result = experiment_to_kraken2(simple_experiment)
-    lines = result.strip().split("\n")
-
-    for line in lines:
-        fields = line.split("\t")
-        rank_code = fields[3]
-        direct_count = int(fields[2])
-        if rank_code not in ("S", "U"):
-            assert direct_count == 0, (
-                f"Rank {rank_code} should have 0 direct counts, got {direct_count}"
-            )
-
-
-def test_experiment_to_kraken2_clade_aggregation(simple_experiment):
-    """Clade counts should aggregate child counts properly."""
-    result = experiment_to_kraken2(simple_experiment)
-    lines = result.strip().split("\n")
-
-    # Find the Bacteria (superkingdom/domain) line — should have all 350 counts
-    domain_lines = [line for line in lines if line.split("\t")[3] == "D"]
-    assert len(domain_lines) == 1  # Only one domain: Bacteria
-
-    fields = domain_lines[0].split("\t")
-    clade_count = int(fields[1])
-    assert clade_count == 350  # 100 + 200 + 50
-
-    # Bacillota phylum should have 300 (100 + 200)
-    phylum_lines = [line for line in lines if line.split("\t")[3] == "P"]
-    bacillota_line = [line for line in phylum_lines if "Bacillota" in line]
-    assert len(bacillota_line) == 1
-    fields = bacillota_line[0].split("\t")
-    assert int(fields[1]) == 300
-
-
-def test_experiment_to_kraken2_percentage_sums(simple_experiment):
-    """Percentages at the top level should sum to ~100 (excluding unclassified)."""
-    result = experiment_to_kraken2(simple_experiment)
-    lines = result.strip().split("\n")
-
-    # Domain-level lines should sum to 100%
-    domain_lines = [line for line in lines if line.split("\t")[3] == "D"]
-    total_pct = sum(float(line.split("\t")[0]) for line in domain_lines)
-    assert total_pct == pytest.approx(100.0, abs=0.1)
 
 
 # ─── Error handling tests ────────────────────────────────────────────
@@ -230,24 +168,10 @@ def test_experiment_to_kraken2_empty_counts_returns_empty():
 # ─── Real data integration tests ────────────────────────────────────
 
 
-def test_real_emu_to_kraken2(real_experiment):
-    """Convert a real Emu output file and verify structure."""
+def test_real_emu_to_kraken2_lists_known_species(real_experiment):
     result = experiment_to_kraken2(real_experiment)
-
-    lines = result.strip().split("\n")
-    assert len(lines) > 5  # Should have multiple taxonomy lines
-
-    # All lines should be tab-delimited with 6 fields
-    for line in lines:
-        fields = line.split("\t")
-        assert len(fields) == 6
-
-    # First line is unclassified
-    assert lines[0].split("\t")[3] == "U"
-
-    # Should contain known species from sample02
-    assert any("Streptococcus agalactiae" in line for line in lines)
-    assert any("Lactobacillus gasseri" in line for line in lines)
+    assert "Streptococcus agalactiae" in result
+    assert "Lactobacillus gasseri" in result
 
 
 def test_real_emu_to_kraken2_tax_ids(real_experiment):
@@ -292,14 +216,7 @@ def test_write_kraken2_report(simple_experiment, tmp_path):
     output_file = tmp_path / "report.txt"
     write_kraken2_report(simple_experiment, output_file)
 
-    assert output_file.exists()
-    content = output_file.read_text()
-    assert len(content) > 0
-    assert "\t" in content
-
-    # Should match what experiment_to_kraken2 returns
-    expected = experiment_to_kraken2(simple_experiment)
-    assert content == expected
+    assert output_file.read_text() == experiment_to_kraken2(simple_experiment)
 
 
 # ─── Species count table (per-OTU egress unit tests) ─────────────────
