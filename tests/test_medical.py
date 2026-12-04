@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
+from medical_html import fields, organism_rows, result_label
 
 from hoshi.command.report_medical import generate_medical_report_from_report
 from hoshi.lib.experiment import SummarizedExperiment
@@ -24,16 +25,18 @@ def _make_experiment() -> SummarizedExperiment:
     Feature index is per-OTU; tax_id (incl. the ``unmapped`` meta sentinel)
     lives in row_data.
     """
-    otu_ids = ["s1:ASV0", "s1:ASV1", "s1:ASV2", "s1:ASV3"]
-    abundance = pd.DataFrame({"s1": [0.6, 0.3, 0.1, 0.05]}, index=otu_ids)
+    # Rows are deliberately out of abundance order, with the meta row in the
+    # middle, so sorting and meta-row removal are both exercised.
+    otu_ids = ["s1:ASV2", "s1:ASV3", "s1:ASV0", "s1:ASV1"]
+    abundance = pd.DataFrame({"s1": [0.1, 0.05, 0.6, 0.3]}, index=otu_ids)
     row_data = pd.DataFrame(
         {
-            "tax_id": ["1496", "562", "1351", "unmapped"],
+            "tax_id": ["1351", "unmapped", "1496", "562"],
             "species": [
-                "Clostridioides difficile",
-                "Escherichia coli",
                 "Enterococcus faecalis",
                 "",
+                "Clostridioides difficile",
+                "Escherichia coli",
             ],
         },
         index=otu_ids,
@@ -62,10 +65,12 @@ def test_flatten_derives_organisms_sorted_and_drops_meta_rows():
     report = build_medical_report(_make_experiment(), clinical=_CLINICAL)
     data = report_to_medical_data(report)
 
-    names = [o["name"] for o in data["organisms"]]
     # 'unmapped' meta row dropped; sorted by abundance desc.
-    assert names == ["Clostridioides difficile", "Escherichia coli", "Enterococcus faecalis"]
-    assert data["organisms"][0]["abundance"] == pytest.approx(60.0)
+    assert [(o["name"], o["abundance"]) for o in data["organisms"]] == [
+        ("Clostridioides difficile", 60.0),
+        ("Escherichia coli", 30.0),
+        ("Enterococcus faecalis", 10.0),
+    ]
 
 
 def test_flatten_combines_pathogens_and_sequence_identity_at_render_time():
@@ -96,7 +101,10 @@ def test_flatten_without_pathogens_leaves_classification_disabled():
 def test_flatten_top_limits_organisms():
     report = build_medical_report(_make_experiment(), clinical=_CLINICAL)
     data = report_to_medical_data(report, top=2)
-    assert len(data["organisms"]) == 2
+    assert [(o["name"], o["abundance"]) for o in data["organisms"]] == [
+        ("Clostridioides difficile", 60.0),
+        ("Escherichia coli", 30.0),
+    ]
 
 
 def test_flatten_requires_clinical_fields():
@@ -137,10 +145,12 @@ def test_render_from_report_produces_html_with_report_values():
     )
     html = generate_medical_report_from_report(report, report_date="31 Aug 2026")
 
-    assert "16S-2026-000184" in html
-    assert "PATHOGEN DETECTED" in html
-    assert "Clostridioides difficile" in html
-    assert "99.8" in html
+    assert fields(html)["Report ID"] == "16S-2026-000184"
+    assert fields(html)["Reported"] == "31 Aug 2026"
+    assert result_label(html) == "PATHOGEN DETECTED"
+    rows = {r["name"]: r for r in organism_rows(html)}
+    assert rows["Clostridioides difficile"]["identity"] == "99.8"
+    assert rows["Escherichia coli"]["identity"] == "N/A"
 
 
 def test_render_shows_class_subclass_and_key():
@@ -153,9 +163,9 @@ def test_render_shows_class_subclass_and_key():
     )
     html = generate_medical_report_from_report(report, report_date="31 Aug 2026")
 
-    assert "<th>Classification</th>" in html
-    assert "Classification site</span><span class=\"field-value\">Stool / gut" in html
+    assert fields(html)["Classification site"] == "Stool / gut"
     # Rendered as "Class (subclass)".
-    assert "Commensal <span class=\"subclass\">(Commensal at Stool / gut)</span>" in html
-    assert "Opportunistic <span class=\"subclass\">(Pathogenic at Stool / gut)</span>" in html
+    calls = {r["name"]: r["classification"] for r in organism_rows(html)}
+    assert calls["Escherichia coli"] == "Commensal (Commensal at Stool / gut)"
+    assert calls["Clostridioides difficile"] == "Opportunistic (Pathogenic at Stool / gut)"
     assert "Commensal at site: the organism is normal flora" in html

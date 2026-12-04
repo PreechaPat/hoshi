@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
+from datetime import datetime
 from pathlib import Path
 
 import pytest
+from medical_html import evidence, fields, organism_rows, result_label
 
 from hoshi.command import report_medical
 from hoshi.lib.pathogen import DEFAULT_PATHOGEN_SHEET, SAMPLE_TYPES
@@ -39,14 +40,6 @@ def _args(input_path: str, output: Path, **overrides) -> argparse.Namespace:
     return argparse.Namespace(**defaults)
 
 
-def _result(html: str) -> str:
-    """The rendered result label. Matching the label itself matters: the
-    classification legend also contains the words "PATHOGEN DETECTED"."""
-    match = re.search(r'<span class="conclusion [^"]*">([^<]*)</span>', html)
-    assert match, "no result label in report"
-    return match.group(1)
-
-
 def _write_metadata(tmp_path: Path, data: dict) -> Path:
     p = tmp_path / "meta.json"
     p.write_text(json.dumps(data), encoding="utf-8")
@@ -62,15 +55,16 @@ def test_e2e_emu_without_metadata_falls_back_to_na(tmp_path):
 
     assert exit_code == 0
     html = out.read_text(encoding="utf-8")
+    page_fields = fields(html)
     # Missing clinical fields fall back to N/A.
-    assert "N/A" in html
-    # Organisms derived from the classifier output.
-    assert "Clostridioides difficile" in html
-    # Bacterial DNA result label replaces the old "Conclusion:" wording.
+    assert page_fields["Report ID"] == "N/A"
+    assert page_fields["Patient name"] == "N/A"
+    assert page_fields["Specimen type"] == "N/A"
+    # Organisms derived from the classifier output, largest first.
+    assert organism_rows(html)[0]["name"] == "Clostridioides difficile"
     assert "Bacterial DNA:" in html
-    # Auto-derived result: a non-commensal organism (C. difficile) is present,
-    # so the bacterial-DNA result resolves to PATHOGEN DETECTED.
-    assert "PATHOGEN DETECTED" in html
+    # Auto-derived result: a non-commensal organism (C. difficile) is present.
+    assert result_label(html) == "PATHOGEN DETECTED"
 
 
 # ─── e2e EMU, with metadata JSON ─────────────────────────────────────
@@ -106,21 +100,34 @@ def test_e2e_emu_with_metadata(tmp_path):
 
     assert exit_code == 0
     html = out.read_text(encoding="utf-8")
-    assert "16S-2026-000184" in html
-    assert "HN-123456" in html
-    assert "PATHOGEN DETECTED" in html  # conclusion honored from JSON
-    assert "Dr. Smith" in html
-    # New clinical fields render from the metadata JSON.
-    assert "Somsri Chaiyaphum" in html
-    assert "14 Mar 1978" in html
-    assert "Female" in html
-    assert "23 Aug 2026 16:40" in html
-    assert "Dr. Anong Wattana" in html
-    assert "Bangkok Central Hospital" in html
-    assert "Suspected septic arthritis" in html
-    assert "Full-length 16S rRNA bacterial detection" in html
-    # report_date sourced from metadata (not the datetime.now() fallback).
-    assert "24 Aug 2026 09:15" in html
+    page_fields = fields(html)
+    assert {
+        label: page_fields[label]
+        for label in (
+            "Report ID", "Reported", "HN", "Patient name", "Date of birth", "Age",
+            "Gender", "Specimen ID", "Specimen type", "Collection date",
+            "Received date", "Ordering physician", "Healthcare provider",
+            "Reason for testing", "Test performed",
+        )
+    } == {
+        "Report ID": "16S-2026-000184",
+        "Reported": "24 Aug 2026 09:15",  # from metadata, not the clock
+        "HN": "HN-123456",
+        "Patient name": "Somsri Chaiyaphum",
+        "Date of birth": "14 Mar 1978",
+        "Age": "48",
+        "Gender": "Female",
+        "Specimen ID": "SP-26-001842",
+        "Specimen type": "Synovial fluid",
+        "Collection date": "23 Aug 2026",
+        "Received date": "23 Aug 2026 16:40",
+        "Ordering physician": "Dr. Anong Wattana",
+        "Healthcare provider": "Bangkok Central Hospital",
+        "Reason for testing": "Suspected septic arthritis",
+        "Test performed": "Full-length 16S rRNA bacterial detection",
+    }
+    assert result_label(html) == "PATHOGEN DETECTED"  # conclusion honored from JSON
+    assert "Authorized by: Dr. Smith" in html
 
 def test_e2e_method_group_and_qc_items_render(tmp_path):
     # report_metadata fields are covered above; this covers the other groups.
@@ -139,7 +146,7 @@ def test_e2e_method_group_and_qc_items_render(tmp_path):
 
     assert exit_code == 0
     html = out.read_text(encoding="utf-8")
-    assert "16S ref DB v2026.08" in html
+    assert evidence(html)["Reference database"] == "16S ref DB v2026.08"
     assert "Broad-range 16S amplification" in html
     assert "Host DNA depletion" in html
 
@@ -161,16 +168,16 @@ def test_e2e_classifier_and_reference_db_flags_render(tmp_path):
 
     assert exit_code == 0
     html = out.read_text(encoding="utf-8")
-    assert "<th style=\"width:170px\">Classifier</th><td>savont</td>" in html
-    assert "silva_138_savont_db" in html
+    assert evidence(html)["Classifier"] == "savont"
+    assert evidence(html)["Reference database"] == "silva_138_savont_db"
 
 
 def test_e2e_classifier_row_hidden_when_absent(tmp_path):
     out = tmp_path / "report.html"
     assert report_medical.run(_args(_EMU_TSV, out)) == 0
     html = out.read_text(encoding="utf-8")
-    assert ">Classifier</th>" not in html
-    assert "Validated bacterial 16S reference database" in html
+    assert "Classifier" not in evidence(html)
+    assert evidence(html)["Reference database"] == "Validated bacterial 16S reference database"
 
 
 def test_e2e_flags_override_metadata_json(tmp_path):
@@ -201,7 +208,8 @@ def test_e2e_flags_override_metadata_json(tmp_path):
 
     assert exit_code == 0
     html = out.read_text(encoding="utf-8")
-    assert "emu_db_v3" in html
+    assert evidence(html)["Classifier"] == "emu"
+    assert evidence(html)["Reference database"] == "emu_db_v3"
     assert "json-db" not in html
     assert "json-classifier" not in html
 
@@ -218,9 +226,15 @@ def test_parser_accepts_classifier_and_reference_db():
     assert args.top == 10
 
 
-def test_e2e_report_date_falls_back_when_absent(tmp_path):
-    # No report_date in metadata -> template still renders a Reported line
-    # (datetime.now() fallback), and the new fields fall back to N/A.
+def test_e2e_report_date_falls_back_when_absent(tmp_path, monkeypatch):
+    # No report_date in metadata -> the current time is used, and absent
+    # optional fields fall back to N/A.
+    class _FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 9, 2, 14, 5)
+
+    monkeypatch.setattr(report_medical, "datetime", _FixedClock)
     meta = _write_metadata(
         tmp_path,
         {
@@ -237,10 +251,11 @@ def test_e2e_report_date_falls_back_when_absent(tmp_path):
     exit_code = report_medical.run(_args(_EMU_TSV, out, metadata=str(meta)))
 
     assert exit_code == 0
-    html = out.read_text(encoding="utf-8")
-    assert "Reported:" in html
-    # Absent optional fields render as N/A.
-    assert "N/A" in html
+    page_fields = fields(out.read_text(encoding="utf-8"))
+    assert page_fields["Reported"] == "02 Sep 2026 14:05"
+    assert page_fields["Report ID"] == "16S-2026-000199"
+    assert page_fields["Patient name"] == "N/A"
+    assert page_fields["Received date"] == "N/A"
 
 
 def test_e2e_top_limits_organisms(tmp_path):
@@ -248,9 +263,10 @@ def test_e2e_top_limits_organisms(tmp_path):
     exit_code = report_medical.run(_args(_EMU_TSV, out, top=2))
     assert exit_code == 0
     html = out.read_text(encoding="utf-8")
-    # Only 2 organism rows -> the 3rd-ranked species should be absent.
-    assert "Clostridioides difficile" in html
-    assert "Lactiplantibacillus plantarum" not in html
+    assert [r["name"] for r in organism_rows(html)] == [
+        "Clostridioides difficile",
+        "Enterococcus faecalis",
+    ]
 
 
 def test_e2e_conclusion_counts_organisms_hidden_by_top(tmp_path):
@@ -260,15 +276,15 @@ def test_e2e_conclusion_counts_organisms_hidden_by_top(tmp_path):
     emu = tmp_path / "s_rel-abundance.tsv"
     emu.write_text(
         "tax_id\tabundance\tspecies\tgenus\testimated counts\n"
-        "100\t0.9\tCommensalis major\tCommensalis\t90\n"
-        "200\t0.1\tPathogenus minor\tPathogenus\t10\n",
+        "900000001\t0.9\tCommensalis major\tCommensalis\t90\n"
+        "900000002\t0.1\tPathogenus minor\tPathogenus\t10\n",
         encoding="utf-8",
     )
     sheet = tmp_path / "sheet.csv"
     sheet.write_text(
         "name,taxid,general_classification,pathogenic_sites,commensal_sites\n"
-        "Commensalis major,100,commensal,,gut\n"
-        "Pathogenus minor,200,opportunistic,gut,\n",
+        "Commensalis major,900000001,commensal,,gut\n"
+        "Pathogenus minor,900000002,opportunistic,gut,\n",
         encoding="utf-8",
     )
 
@@ -277,8 +293,10 @@ def test_e2e_conclusion_counts_organisms_hidden_by_top(tmp_path):
         args = _args(str(emu), out, top=top, sample_type="gut", pathogen_sheet=str(sheet))
         assert report_medical.run(args) == 0
         html = out.read_text(encoding="utf-8")
-        assert _result(html) == "PATHOGEN DETECTED", f"top={top}"
-        assert ("Pathogenus minor" in html) is (top == 2)
+        assert result_label(html) == "PATHOGEN DETECTED", f"top={top}"
+        assert [r["name"] for r in organism_rows(html)] == (
+            ["Commensalis major", "Pathogenus minor"][:top]
+        )
 
 
 # ─── error handling ──────────────────────────────────────────────────
@@ -349,7 +367,7 @@ def test_e2e_empty_input_renders_not_detected(tmp_path):
         exit_code = report_medical.run(_args(path, out, input_format=fmt))
 
         assert exit_code == 0
-        assert "NOT DETECTED" in out.read_text(encoding="utf-8")
+        assert result_label(out.read_text(encoding="utf-8")) == "NOT DETECTED", fmt
 
 
 def test_e2e_conclusion_flag_marks_failed_sample(tmp_path):
@@ -365,7 +383,7 @@ def test_e2e_conclusion_flag_marks_failed_sample(tmp_path):
 
     assert exit_code == 0
     html = out.read_text(encoding="utf-8")
-    assert "INSUFFICIENT READS" in html
+    assert result_label(html) == "INSUFFICIENT READS"
     assert "Bacterial DNA:" not in html
     assert "too few reads passed quality filtering" in html
     assert "Reads after quality/length filter" in html
@@ -385,7 +403,7 @@ def test_e2e_failed_sample_without_input_renders_test_failed(tmp_path):
 
     assert exit_code == 0
     html = out.read_text(encoding="utf-8")
-    assert "INSUFFICIENT READS" in html
+    assert result_label(html) == "INSUFFICIENT READS"
     assert "Reads after 03_chopper: 0" in html
     assert "NOT DETECTED" not in html
 
@@ -420,7 +438,7 @@ def test_e2e_result_flag_replaces_result_label(tmp_path):
 
     assert exit_code == 0
     html = out.read_text(encoding="utf-8")
-    assert '<span class="conclusion status-danger">LOW READ COUNT</span>' in html
+    assert result_label(html) == "LOW READ COUNT"
     assert "INSUFFICIENT READS" not in html
 
 
@@ -429,7 +447,7 @@ def test_e2e_conclusion_flag_overrides_auto_derived(tmp_path):
     exit_code = report_medical.run(_args(_EMU_TSV, out, conclusion="not_detected"))
 
     assert exit_code == 0
-    assert "NOT DETECTED" in out.read_text(encoding="utf-8")
+    assert result_label(out.read_text(encoding="utf-8")) == "NOT DETECTED"
 
 
 
@@ -440,11 +458,12 @@ def test_e2e_sample_type_flag_adds_site_context(tmp_path):
     out = tmp_path / "report.html"
     assert report_medical.run(_args(_EMU_TSV, out, sample_type="gut", top=10)) == 0
     html = out.read_text(encoding="utf-8")
-    assert "Classification site</span><span class=\"field-value\">Stool / gut</span>" in html
-    assert "Commensal at Stool / gut" in html
+    assert fields(html)["Classification site"] == "Stool / gut"
+    calls = {r["name"]: r["classification"] for r in organism_rows(html)}
+    assert calls["Bacteroides fragilis"] == "Commensal (Commensal at Stool / gut)"
     # C. difficile is pathogenic in the gut, so the result is still a pathogen.
-    assert "Pathogenic at Stool / gut" in html
-    assert "PATHOGEN DETECTED" in html
+    assert calls["Clostridioides difficile"] == "Opportunistic (Pathogenic at Stool / gut)"
+    assert result_label(html) == "PATHOGEN DETECTED"
     # Salmonella / Yersinia are high-consequence -> star legend shown.
     assert "High-consequence pathogen." in html
 
@@ -465,9 +484,10 @@ def test_e2e_sterile_specimen_from_metadata(tmp_path):
     out = tmp_path / "report.html"
     assert report_medical.run(_args(_EMU_TSV, out, metadata=str(meta))) == 0
     html = out.read_text(encoding="utf-8")
-    assert "Sterile body fluid (sterile)" in html
-    assert "Sterile site; listed as commensal" in html
-    assert "PATHOGEN DETECTED" in html
+    assert fields(html)["Classification site"] == "Sterile body fluid (sterile)"
+    calls = {r["name"]: r["classification"] for r in organism_rows(html)}
+    assert calls["Bacteroides fragilis"] == "Primary (Sterile site; listed as commensal)"
+    assert result_label(html) == "PATHOGEN DETECTED"
 
 
 def test_e2e_unrecognised_specimen_warns_and_uses_unknown(tmp_path, capsys):
@@ -487,7 +507,7 @@ def test_e2e_unrecognised_specimen_warns_and_uses_unknown(tmp_path, capsys):
     assert report_medical.run(_args(_EMU_TSV, out, metadata=str(meta))) == 0
     assert "Mystery swab" in capsys.readouterr().err
     html = out.read_text(encoding="utf-8")
-    assert "Classification site</span><span class=\"field-value\">Not specified</span>" in html
+    assert fields(html)["Classification site"] == "Not specified"
     assert "No site context: the general class applies" in html
     assert "Site not specified" not in html
 
