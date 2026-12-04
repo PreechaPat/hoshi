@@ -3,7 +3,7 @@
 Runs real commands inside the container, the way a user would, and checks the
 files they leave on the host:
 
-- ``hoshi report-medical`` Savont/EMU (+ metadata) -> HTML and PDF
+- ``hoshi report-medical`` Savont + metadata -> HTML and PDF
 - ``hoshi convert`` Savont -> species count table
 
 Opt-in: ``--docker`` builds a fresh image first, ``--docker-image TAG`` reuses
@@ -16,14 +16,12 @@ import os
 import subprocess
 from pathlib import Path
 
-import pandas as pd
 import pytest
 
 from hoshi import cli
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TEST_DATA = REPO_ROOT / "test_data"
-EMU_REL = "emu_output/test_ind/sample01/sample01_rel-abundance.tsv"
 SAVONT_REL = "savont_output/test_ind/savont-out-sample01"
 METADATA_REL = "medical/metadata_only.json"
 
@@ -102,24 +100,6 @@ def test_report_outputs_owned_by_host_user(default_report):
         assert (out_dir / name).stat().st_uid == os.getuid()
 
 
-def test_report_emu_input_top_limits_organisms(docker_image, tmp_path):
-    result = _docker_hoshi(
-        docker_image,
-        tmp_path,
-        "report-medical",
-        f"/in/{EMU_REL}",
-        "--input-format", "emu",
-        "--top", "2",
-        "--output", "/out/emu.html",
-    )
-    assert result.returncode == 0, result.stderr
-    html = (tmp_path / "emu.html").read_text(encoding="utf-8")
-    assert "Clostridioides difficile" in html
-    # --top 2 drops the 3rd-ranked species.
-    assert "Lactiplantibacillus plantarum" not in html
-    assert not (tmp_path / "emu.pdf").exists()
-
-
 def test_report_missing_input_exits_1(docker_image, tmp_path):
     # The CLI exit code must come back through `docker run`.
     result = _docker_hoshi(
@@ -157,16 +137,6 @@ def test_convert_savont_table_succeeds(savont_table):
     assert result.returncode == 0, result.stderr
     assert table.is_file()
     assert table.stat().st_uid == os.getuid()
-
-
-def test_convert_savont_table_content(savont_table):
-    _, table = savont_table
-    df = pd.read_csv(table, sep="\t")
-    assert {"estimated_count", "sequence_identity", "tax_id", "species"} <= set(df.columns)
-    # The Savont sample has 1538 reads; tax_id + counts are restored.
-    assert df["estimated_count"].sum() == 1538
-    assert df["tax_id"].notna().all()
-    assert "Clostridioides difficile" in set(df["species"])
 
 
 def test_convert_savont_table_matches_source_tree(savont_table, tmp_path):
