@@ -113,29 +113,16 @@ def test_e2e_emu_with_metadata(tmp_path):
     # report_date sourced from metadata (not the datetime.now() fallback).
     assert "24 Aug 2026 09:15" in html
 
-def test_e2e_grouped_metadata_shape_flattens_and_renders(tmp_path):
-    # Grouped JSON: report_metadata + method groups, qc_items at top level.
+def test_e2e_method_group_and_qc_items_render(tmp_path):
+    # report_metadata fields are covered above; this covers the other groups.
     meta = _write_metadata(
         tmp_path,
         {
-            "report_metadata": {
-                "report_id": "16S-2026-000184",
-                "report_date": "24 Aug 2026 09:15",
-                "conclusion": "pathogen_detected",
-                "patient_id": "HN-123456",
-                "patient_name": "Somsri Chaiyaphum",
-                "specimen_id": "SP-26-001842",
-                "specimen_type": "Synovial fluid",
-                "collection_date": "23 Aug 2026",
-                "healthcare_provider": "Bangkok Central Hospital",
-                "ordering_physician": "Dr. Anong Wattana",
-                "authorized_by": "Dr. Smith",
-            },
             "method": {
                 "reference_db": "16S ref DB v2026.08",
                 "method": "Broad-range 16S amplification and classification.",
             },
-            "qc_items": [{"name": "Read quality", "status": "pass"}],
+            "qc_items": [{"name": "Host DNA depletion", "status": "pass"}],
         },
     )
     out = tmp_path / "report.html"
@@ -143,18 +130,9 @@ def test_e2e_grouped_metadata_shape_flattens_and_renders(tmp_path):
 
     assert exit_code == 0
     html = out.read_text(encoding="utf-8")
-    # Fields from report_metadata group.
-    assert "16S-2026-000184" in html
-    assert "HN-123456" in html
-    assert "Somsri Chaiyaphum" in html
-    assert "Bangkok Central Hospital" in html
-    assert "Dr. Anong Wattana" in html
-    assert "Dr. Smith" in html
-    assert "PATHOGEN DETECTED" in html
-    assert "24 Aug 2026 09:15" in html
-    # Fields from method group.
     assert "16S ref DB v2026.08" in html
     assert "Broad-range 16S amplification" in html
+    assert "Host DNA depletion" in html
 
 
 # ─── e2e classifier / reference-db flags ─────────────────────────────

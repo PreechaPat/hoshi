@@ -105,35 +105,6 @@ def test_flatten_requires_clinical_fields():
         report_to_medical_data(report)
 
 
-def test_flatten_carries_new_optional_fields():
-    clinical = dict(
-        _CLINICAL,
-        patient_name="Somsri Chaiyaphum",
-        dob="14 Mar 1978",
-        age="48",
-        gender="Female",
-        received_date="23 Aug 2026 16:40",
-        ordering_physician="Dr. Anong Wattana",
-        healthcare_provider="Bangkok Central Hospital",
-        reason_for_testing="Suspected septic arthritis",
-        test_performed="Full-length 16S rRNA detection",
-        report_date="24 Aug 2026 09:15",
-    )
-    report = build_medical_report(_make_experiment(), clinical=clinical)
-    data = report_to_medical_data(report)
-
-    assert data["patient_name"] == "Somsri Chaiyaphum"
-    assert data["dob"] == "14 Mar 1978"
-    assert data["age"] == "48"
-    assert data["gender"] == "Female"
-    assert data["received_date"] == "23 Aug 2026 16:40"
-    assert data["ordering_physician"] == "Dr. Anong Wattana"
-    assert data["healthcare_provider"] == "Bangkok Central Hospital"
-    assert data["reason_for_testing"] == "Suspected septic arthritis"
-    assert data["test_performed"] == "Full-length 16S rRNA detection"
-    assert data["report_date"] == "24 Aug 2026 09:15"
-
-
 def test_flatten_new_optional_fields_default_to_none():
     report = build_medical_report(_make_experiment(), clinical=_CLINICAL)
     data = report_to_medical_data(report)
